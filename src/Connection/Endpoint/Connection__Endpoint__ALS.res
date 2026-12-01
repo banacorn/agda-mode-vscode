@@ -22,6 +22,7 @@ module CommandRes = {
   type t =
     | ACK(version, option<version>) // agda version, language server version (ALS v6 and later)
     | Result(option<Connection__Error.CommWithALS.CommandErr.t>)
+    | Unknown(string) // a tag this version does not know, treated as success
 
   let fromJsError = (error: 'a): string => %raw("function (e) {return e.toString()}")(error)
 
@@ -40,8 +41,7 @@ module CommandRes = {
         )
       | "CmdRes" =>
         field("contents", option(Connection__Error.CommWithALS.CommandErr.decode))->map(error => Result(error))
-      | tag => 
-        raise(DecodeError("[Connection.Target.ALS.CommandRes] Unknown constructor: " ++ tag))
+      | tag => custom(_ => Unknown(tag))
       }
     )
   }
@@ -276,7 +276,7 @@ module Module: Module = {
       // send `ReqInitialize` and wait for `ResInitialize` before doing anything else
       switch await sendRequestPrim(client, SYN) {
       | Error(error) => Error(error)
-      | Ok(Result(_)) => Error(Error.Initialize)
+      | Ok(Result(_)) | Ok(Unknown(_)) => Error(Error.Initialize)
       | Ok(ACK(agdaVersion, alsVersion)) => Ok({client, agdaVersion, alsVersion, method})
       }
     }
@@ -317,6 +317,9 @@ module Module: Module = {
     | Ok(Result(Some(error))) => Error(Error.SendCommand(error))
     // waits for `ResponseEnd`
     | Ok(Result(None)) => await waitForResponseEnd
+    | Ok(Unknown(tag)) =>
+      Js.log2("[ALS] Accepted a command reply with an unknown tag:", tag)
+      await waitForResponseEnd
     }
     // stop listening for requests from server once `ResponseEnd` arrived
     stopListeningForNotifications->VSCode.Disposable.dispose->ignore
