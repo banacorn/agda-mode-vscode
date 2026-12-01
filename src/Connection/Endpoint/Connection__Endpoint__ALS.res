@@ -59,6 +59,7 @@ module ALSResponse = {
       | Error'(string)
       | Time(string)
       | NormalForm(string)
+      | Unknown(string) // a tag this version does not know, skipped
 
     let decode = {
       open JsonCombinators.Json.Decode
@@ -97,7 +98,7 @@ module ALSResponse = {
         | "DisplayInfoError" => Payload(string->map(body => Error'(body)))
         | "DisplayInfoTime" => Payload(string->map(body => Time(body)))
         | "DisplayInfoNormalForm" => Payload(string->map(body => NormalForm(body)))
-        | tag => raise(DecodeError("[ALS.DisplayInfo] Unknown constructor: " ++ tag))
+        | tag => TagOnly(Unknown(tag))
         }
       )
     }
@@ -108,6 +109,7 @@ module ALSResponse = {
     | ResponseLast(int, Response.t)
     | ResponseParseError(Parser.Error.t)
     | ResponseEnd
+    | ResponseIgnored(string) // a tag this version does not know, skipped
 
   let toString = x =>
     switch x {
@@ -115,6 +117,7 @@ module ALSResponse = {
     | ResponseLast(i, s) => "[Last " ++ string_of_int(i) ++ "] " ++ Response.toString(s)
     | ResponseParseError(e) => Parser.Error.toString(e)
     | ResponseEnd => "========"
+    | ResponseIgnored(tag) => "[Ignored] " ++ tag
     }
 
   let decode = {
@@ -149,6 +152,7 @@ module ALSResponse = {
             | Error'(body) => ResponseNonLast(Response.DisplayInfo(Error(body)))
             | Time(body) => ResponseNonLast(Response.DisplayInfo(Time(body)))
             | NormalForm(body) => ResponseNonLast(Response.DisplayInfo(NormalForm(body)))
+            | Unknown(tag) => ResponseIgnored(tag)
             }
           ),
         )
@@ -208,7 +212,7 @@ module ALSResponse = {
           )),
         )
       | "ResponseEnd" => TagOnly(ResponseEnd)
-      | tag => raise(DecodeError("[ALS.Response] Unknown constructor: " ++ tag))
+      | tag => TagOnly(ResponseIgnored(tag))
       }
     )
   }
@@ -300,6 +304,7 @@ module Module: Module = {
       | Ok(ResponseLast(priority, responses)) => scheduler->Scheduler.addLast(priority, responses)
       | Ok(ResponseParseError(e)) => resolve(Error(Error.ResponseParseError(e)))
       | Ok(ResponseEnd) => resolve(Ok())
+      | Ok(ResponseIgnored(tag)) => Js.log2("[ALS] Ignored a response with an unknown tag:", tag)
       | Error(error) => resolve(Error(error))
       }
       Ok(Js_json.null)
