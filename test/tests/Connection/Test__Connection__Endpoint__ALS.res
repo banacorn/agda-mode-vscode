@@ -81,4 +81,19 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
       (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
     )
   })
+
+  Async.it("should drop an undecodable response and continue", async () => {
+    let actual = await run(
+      `{"tag":"CmdRes","contents":null}`,
+      [
+        `{"tag":"ResponseStatus","contents":"malformed"}`,
+        `{"tag":"ResponseRunningInfo","contents":[1,"x"]}`,
+        `{"tag":"ResponseEnd"}`,
+      ],
+    )
+    Assert.deepStrictEqual(
+      actual,
+      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
+    )
+  })
 })
