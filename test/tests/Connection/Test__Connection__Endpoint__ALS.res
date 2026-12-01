@@ -70,4 +70,15 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
       (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
     )
   })
+
+  Async.it("should accept a command reply with an unknown tag", async () => {
+    let actual = await run(
+      `{"tag":"CmdResFromTheFuture","contents":1}`,
+      [`{"tag":"ResponseRunningInfo","contents":[1,"x"]}`, `{"tag":"ResponseEnd"}`],
+    )
+    Assert.deepStrictEqual(
+      actual,
+      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
+    )
+  })
 })
