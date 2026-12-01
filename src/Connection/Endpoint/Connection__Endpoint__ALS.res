@@ -305,7 +305,9 @@ module Module: Module = {
       | Ok(ResponseParseError(e)) => resolve(Error(Error.ResponseParseError(e)))
       | Ok(ResponseEnd) => resolve(Ok())
       | Ok(ResponseIgnored(tag)) => Js.log2("[ALS] Ignored a response with an unknown tag:", tag)
-      | Error(error) => resolve(Error(error))
+      | Error(error) =>
+        // drop only this response, and keep waiting for `ResponseEnd`
+        Js.log2("[ALS] Dropped a response that failed to decode:", Error.toString(error))
       }
       Ok(Js_json.null)
     })
