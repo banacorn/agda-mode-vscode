@@ -88,10 +88,16 @@ module Module: Module = {
   module InitOptions = {
     type t = {commandLineOptions: array<string>}
 
+    // What this version of the extension can handle. ALS sends a response that
+    // needs a capability only when this list names it. A name goes in here in
+    // the same release that implements it.
+    let capabilities: array<string> = []
+
     let encode = ({commandLineOptions}) => {
       open JsonCombinators.Json.Encode
       Unsafe.object({
         "commandLineOptions": array(string)(commandLineOptions),
+        "capabilities": array(string)(capabilities),
       })
     }
 
