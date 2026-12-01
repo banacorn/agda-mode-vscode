@@ -5,6 +5,13 @@ module URI = Connection__URI
 module Candidate = Connection__Candidate
 
 module type Module = {
+  // the `initializationOptions` sent to ALS
+  module InitOptions: {
+    type t = {commandLineOptions: array<string>}
+    let encode: t => Js.Json.t
+    let getFromConfig: unit => Js.Json.t
+  }
+
   type agdaVersion = string // Agda version
   type alsVersionInfo = {
     agdaVersion: string,
