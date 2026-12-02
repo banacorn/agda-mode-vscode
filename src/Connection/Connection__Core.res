@@ -318,10 +318,16 @@ module Module: Module = {
     }
   }
 
-  let checkALSAgdaVersion = async (conn: ALS.t, _path, _source): result<
+  let checkALSAgdaVersion = async (conn: ALS.t, path, source): result<
     ALS.t,
     Error.Establish.t,
-  > => Ok(conn)
+  > =>
+    if Connection__Support.isSupportedAgdaVersion(conn.agdaVersion) {
+      Ok(conn)
+    } else {
+      let _ = await ALS.destroy(conn)
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(conn.agdaVersion), source))
+    }
 
   let makeResolved = async (
     resolved: Candidate.Resolved.t,
