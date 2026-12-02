@@ -38,11 +38,8 @@ jobs:
     strategy:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-        agda: ["Agda-2.6.4", "Agda-2.7.0", "Agda-2.8.0", "Agda-2.9.0"]
+        agda: ["Agda-2.7.0", "Agda-2.8.0", "Agda-2.9.0"]
         include:
-          - agda: "Agda-2.6.4"
-            agda-version: "Agda-2.6.4.3"
-            stack-config: ".github/stack/stack-Agda-2.6.4.3.yaml"
           - agda: "Agda-2.7.0"
             agda-version: "Agda-2.7.0.1"
             stack-config: ".github/stack/stack-Agda-2.7.0.1.yaml"
