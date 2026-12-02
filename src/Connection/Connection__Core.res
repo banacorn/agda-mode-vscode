@@ -56,6 +56,13 @@ module type Module = {
     ~cwd: string=?,
   ) => promise<result<t, Error.Establish.t>>
 
+  // refuses an ALS connection whose Agda is unsupported, closing it
+  let checkALSAgdaVersion: (
+    ALS.t,
+    string,
+    Error.Establish.pathSource,
+  ) => promise<result<ALS.t, Error.Establish.t>>
+
   // messaging
   let sendRequest: (
     t,
@@ -311,6 +318,11 @@ module Module: Module = {
     }
   }
 
+  let checkALSAgdaVersion = async (conn: ALS.t, _path, _source): result<
+    ALS.t,
+    Error.Establish.t,
+  > => Ok(conn)
+
   let makeResolved = async (
     resolved: Candidate.Resolved.t,
     source: Error.Establish.pathSource,
@@ -406,14 +418,18 @@ module Module: Module = {
                 Error.Establish.fromProbeError(path, CannotMakeConnectionWithALS(error), source),
               )
             | Ok(conn) =>
-              Ok(
-                ALSWASM(
-                  conn,
-                  wasmLoader,
-                  path,
-                  {agdaVersion: conn.agdaVersion, alsVersion: conn.alsVersion, lspOptions: None},
-                ),
-              )
+              switch await checkALSAgdaVersion(conn, path, source) {
+              | Error(error) => Error(error)
+              | Ok(conn) =>
+                Ok(
+                  ALSWASM(
+                    conn,
+                    wasmLoader,
+                    path,
+                    {agdaVersion: conn.agdaVersion, alsVersion: conn.alsVersion, lspOptions: None},
+                  ),
+                )
+              }
             }
             }
           }
