@@ -1732,6 +1732,46 @@ describe("Download", () => {
     )
 
     Async.it(
+      "should skip a cached artifact of Agda older than 2.7.0",
+      async () => {
+        await withTempStorage("platform-devals-unsupported-", async (tempDir, globalStorageUri) => {
+          let nativeDir = NodeJs.Path.join([
+            tempDir,
+            "releases",
+            "dev",
+            "als-dev-Agda-2.6.4.3-macos-arm64",
+          ])
+          let wasmDir = NodeJs.Path.join([
+            tempDir,
+            "releases",
+            "dev",
+            "als-dev-Agda-2.8.0-wasm",
+          ])
+          let nativeExecutable = NodeJs.Path.join([nativeDir, "als"])
+          let wasmFile = NodeJs.Path.join([wasmDir, "als.wasm"])
+
+          await NodeJs.Fs.mkdir(nativeDir, {recursive: true, mode: 0o777})
+          await NodeJs.Fs.mkdir(wasmDir, {recursive: true, mode: 0o777})
+          NodeJs.Fs.writeFileSync(nativeExecutable, NodeJs.Buffer.fromString("mock executable"))
+          NodeJs.Fs.writeFileSync(wasmFile, NodeJs.Buffer.fromString("mock wasm"))
+
+          let result = await Connection__Download__ManagedStorage.findAnyDownloadedForPlatform(
+            globalStorageUri,
+            Connection__Download__Platform.MacOS_Arm,
+          )
+
+          let wasmUri = VSCode.Uri.joinPath(globalStorageUri, [
+            "releases",
+            "dev",
+            "als-dev-Agda-2.8.0-wasm",
+            "als.wasm",
+          ])
+          Assert.deepStrictEqual(result, Some(VSCode.Uri.toString(wasmUri)))
+        })
+      },
+    )
+
+    Async.it(
       "should return Some(path) when only native artifact exists for the platform",
       async () => {
         await withTempStorage("platform-native-only-", async (tempDir, globalStorageUri) => {
