@@ -114,4 +114,18 @@ describe("issue #430: Agda mode must not leave a diff editor", () => {
         Assert.deepStrictEqual((groups(), activeEditor()), diffKept)
       }),
   )
+
+  // the same 70:30 as for an ordinary editor (see issue #129)
+  Async.it(
+    "the bottom panel takes 30% beside a diff",
+    async () =>
+      await Harness.withScenario(~position=Config.View.Bottom, async channels => {
+        await openDiff()
+        let after = await Harness.loadAndSettle(channels)
+        Assert.deepStrictEqual(
+          Test__EditorLayout__Util.show(after.layout),
+          "[Load (Working Tree)(70) / Agda(30)]",
+        )
+      }),
+  )
 })
