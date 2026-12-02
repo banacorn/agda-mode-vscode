@@ -15,25 +15,10 @@ let run = normalization => {
 
     let filteredResponses = responses->Array.filter(filteredResponse)
 
-    switch ctx.state.agdaVersion {
-    | Some(version) =>
-      if Util.Version.gte(version, "2.7.0") {
-        Assert.deepStrictEqual(
-          filteredResponses,
-          [GiveAction(0, GiveString("n")), InteractionPoints([1])],
-        )
-      } else {
-        Assert.deepStrictEqual(
-          filteredResponses,
-          [
-            GiveAction(0, GiveString("n")),
-            DisplayInfo(AllGoalsWarnings("*All Goals*", "?1 : ℕ\n")),
-            InteractionPoints([1]),
-          ],
-        )
-      }
-    | None => Assert.fail("No Agda version found")
-    }
+    Assert.deepStrictEqual(
+      filteredResponses,
+      [GiveAction(0, GiveString("n")), InteractionPoints([1])],
+    )
   })
 
   Async.it("should be responded with correct responses 2", async () => {
@@ -49,25 +34,10 @@ let run = normalization => {
 
     let filteredResponses = responses->Array.filter(filteredResponse)
 
-    switch ctx.state.agdaVersion {
-    | Some(version) =>
-      if Util.Version.gte(version, "2.7.0") {
-        Assert.deepStrictEqual(
-          filteredResponses,
-          [GiveAction(1, GiveString("n")), InteractionPoints([0])],
-        )
-      } else {
-        Assert.deepStrictEqual(
-          filteredResponses,
-          [
-            GiveAction(1, GiveString("m")),
-            DisplayInfo(AllGoalsWarnings("*All Goals*", "?0 : ℕ\n")),
-            InteractionPoints([0]),
-          ],
-        )
-      }
-    | None => Assert.fail("No Agda version found")
-    }
+    Assert.deepStrictEqual(
+      filteredResponses,
+      [GiveAction(1, GiveString("n")), InteractionPoints([0])],
+    )
   })
 }
 
