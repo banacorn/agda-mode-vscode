@@ -106,19 +106,9 @@ let encode = (
 
   // assemble them
   switch request {
-  | Load =>
-    if Util.Version.gte(version, "2.5.0") {
-      `${commonPart(NonInteractive)}( Cmd_load "${filepath}" [] )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_load "${filepath}" [${libraryPath}] )`
-    }
+  | Load => `${commonPart(NonInteractive)}( Cmd_load "${filepath}" [] )`
 
-  | Compile =>
-    if Util.Version.gte(version, "2.5.0") {
-      `${commonPart(NonInteractive)}( Cmd_compile ${backend} "${filepath}" [] )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_compile ${backend} "${filepath}" [${libraryPath}] )`
-    }
+  | Compile => `${commonPart(NonInteractive)}( Cmd_compile ${backend} "${filepath}" [] )`
 
   | ToggleDisplayOfImplicitArguments => `${commonPart(NonInteractive)}( ToggleImplicitArgs )`
 
@@ -142,14 +132,8 @@ let encode = (
 
   | ShowGoals(normalization) =>
     let normalization = Command.Normalization.encode(normalization)
+    `${commonPart(NonInteractive)}( Cmd_metas ${normalization} )`
 
-    // `Cmd_metas` contains `Rewrite` after v2.6.2
-    // Issue #88 (https://github.com/banacorn/agda-mode-vscode/issues/88)
-    if Util.Version.gte(version, "2.6.2") {
-      `${commonPart(NonInteractive)}( Cmd_metas ${normalization} )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_metas )`
-    }
   | SearchAbout(normalization, expr) =>
     let normalization = Command.Normalization.encode(normalization)
     let content = Parser.escape(expr)
@@ -161,13 +145,7 @@ let encode = (
   | Give(goal) =>
     let range = buildRange(goal)
     let content = buildContent(goal)
-    if Util.Version.gte(version, "2.5.3") {
-      `${commonPart(
-          NonInteractive,
-        )}( Cmd_give WithoutForce ${goal.indexString} ${range} "${content}" )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_give ${goal.indexString} ${range} "${content}" )`
-    }
+    `${commonPart(NonInteractive)}( Cmd_give WithoutForce ${goal.indexString} ${range} "${content}" )`
 
   | Refine(goal) =>
     let index: string = string_of_int(goal.index)
@@ -189,17 +167,7 @@ let encode = (
     let index: string = string_of_int(goal.index)
     let content: string = buildContent(goal)
     let range: string = buildRange(goal)
-
-    if Util.Version.gte(version, "2.7.0") {
-      // after 2.7.0
-      `${commonPart(NonInteractive)}( Cmd_autoOne ${normalization} ${index} ${range} "${content}" )`
-    } else if Util.Version.gte(version, "2.6.0.1") {
-      // after 2.6.0.1
-      `${commonPart(NonInteractive)}( Cmd_autoOne ${index} ${range} "${content}" )`
-    } else {
-      // the old way
-      `${commonPart(NonInteractive)}( Cmd_auto ${index} ${range} "${content}" )`
-    }
+    `${commonPart(NonInteractive)}( Cmd_autoOne ${normalization} ${index} ${range} "${content}" )`
 
   | Case(goal) =>
     let range = buildRange(goal)
@@ -277,26 +245,14 @@ let encode = (
 
   | ComputeNormalForm(computeMode, expr, goal) =>
     let index: string = string_of_int(goal.index)
-    let ignoreAbstract: string = string_of_bool(Command.ComputeMode.ignoreAbstract(computeMode))
     let computeMode: string = Command.ComputeMode.encode(computeMode)
     let content: string = Parser.escape(expr)
-
-    if Util.Version.gte(version, "2.5.2") {
-      `${commonPart(NonInteractive)}( Cmd_compute ${computeMode} ${index} noRange "${content}" )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_compute ${ignoreAbstract} ${index} noRange "${content}" )`
-    }
+    `${commonPart(NonInteractive)}( Cmd_compute ${computeMode} ${index} noRange "${content}" )`
 
   | ComputeNormalFormGlobal(computeMode, expr) =>
-    let ignoreAbstract: string = string_of_bool(Command.ComputeMode.ignoreAbstract(computeMode))
     let computeMode: string = Command.ComputeMode.encode(computeMode)
     let content = Parser.escape(expr)
-
-    if Util.Version.gte(version, "2.5.2") {
-      `${commonPart(NonInteractive)}( Cmd_compute_toplevel ${computeMode} "${content}" )`
-    } else {
-      `${commonPart(NonInteractive)}( Cmd_compute_toplevel ${ignoreAbstract} "${content}" )`
-    }
+    `${commonPart(NonInteractive)}( Cmd_compute_toplevel ${computeMode} "${content}" )`
 
   | WhyInScope(expr, goal) =>
     let index: string = string_of_int(goal.index)
