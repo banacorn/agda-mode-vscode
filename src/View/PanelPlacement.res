@@ -2,7 +2,7 @@
 // VS Code decides where the new group goes and how big it is, the same as
 // when the user splits the editor. Only for `bottom`, the editor's group and
 // the panel's group then share their combined space 70:30. Nothing else is
-// resized, and focus goes back to the editor.
+// resized, and focus goes back to the editor's group.
 
 // the panel is being placed: concurrent commands wait for it instead of
 // making a second group
@@ -35,13 +35,11 @@ let place = async (editor: VSCode.TextEditor.t, extensionUri) => {
   | _ => ()
   }
 
-  // back to the editor
-  let _ = await VSCode.Window.showTextDocument(
-    editor->VSCode.TextEditor.document,
-    ~column=?(editor->VSCode.TextEditor.viewColumn),
-    ~preserveFocus=false,
-    (),
-  )
+  // back to the editor's group, which comes right before the panel's group.
+  // Focusing the group, instead of showing the document again, keeps the
+  // editor the user was in, even one with no view column such as a side of a
+  // diff, along with its cursor.
+  let _ = await VSCode.Commands.executeCommand0("workbench.action.focusPreviousGroup")
 }
 
 let ensure = async (editor, extensionUri) =>
