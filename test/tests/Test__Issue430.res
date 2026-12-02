@@ -1,0 +1,99 @@
+open Mocha
+
+module Harness = Test__EditorLayout__Harness
+
+@module("vscode") @scope("commands")
+external executeCommand3: (string, 'arg0, 'arg1, 'arg2) => promise<'a> = "executeCommand"
+
+// the title of the diff, which is also the label of its tab
+let diffTitle = "Load.agda (Working Tree)"
+
+// Opens a diff whose modified side is `Load.agda`, as the Source Control view
+// does for a changed file, and checks that its modified side is the active
+// editor: VS Code gives that editor no view column.
+let openDiff = async () => {
+  let modified = Harness.fileOf("Load")
+  await Harness.waitForActiveEditor(
+    ~what=`the modified side of the diff to become the active text editor`,
+    ~matches=editor =>
+      Harness.isEditorFor(editor, modified) && editor->VSCode.TextEditor.viewColumn->Option.isNone,
+    async () => {
+      let _ = await executeCommand3(
+        "vscode.diff",
+        VSCode.Uri.file(Harness.fileOf("Issue328")),
+        VSCode.Uri.file(modified),
+        diffTitle,
+      )
+    },
+  )
+}
+
+// puts the cursor of the active editor at `(line, character)`
+let placeCursor = (line, character) =>
+  VSCode.Window.activeTextEditor->Option.forEach(editor =>
+    editor->VSCode.TextEditor.setSelection(
+      VSCode.Selection.makeWithNumbers(line, character, line, character),
+    )
+  )
+
+// every group by view column, with whether it is active and its tabs as
+// (kind, label)
+let groups = () =>
+  Harness.snapshotTabGroups()
+  ->Array.toSorted((a, b) => Int.compare(a.viewColumn, b.viewColumn))
+  ->Array.map(group => (
+    group.viewColumn,
+    group.isActive,
+    group.tabs->Array.map(tab => (tab.kind, tab.label)),
+  ))
+
+// the active editor as (file name, cursor line, cursor character, whether it
+// has a view column)
+let activeEditor = () =>
+  VSCode.Window.activeTextEditor->Option.map(editor => {
+    let cursor = editor->VSCode.TextEditor.selection->VSCode.Selection.start
+    (
+      editor->VSCode.TextEditor.document->VSCode.TextDocument.fileName->NodeJs.Path.basename,
+      cursor->VSCode.Position.line,
+      cursor->VSCode.Position.character,
+      editor->VSCode.TextEditor.viewColumn->Option.isSome,
+    )
+  })
+
+describe("issue #430: Agda mode must not leave a diff editor", () => {
+  This.timeout(60000)
+
+  Async.it(
+    "activating the input method from a diff keeps the diff focused",
+    async () =>
+      await Harness.withScenario(~position=Config.View.Bottom, async _ => {
+        await openDiff()
+        // quit when the scenario resets
+        Harness.loadedFiles := Array.concat(Harness.loadedFiles.contents, [Harness.fileOf("Load")])
+        placeCursor(3, 0)
+        Assert.deepStrictEqual(activeEditor(), Some(("Load.agda", 3, 0, false)))
+
+        let observer = Harness.Observer.make()
+        let failure = try {
+          let _ = await VSCode.Commands.executeCommand0("agda-mode.input-symbol[Activate]")
+          await observer->Harness.Observer.settled(Harness.hangGuardMs, true)
+          None
+        } catch {
+        | exn => Some(exn)
+        }
+        observer->Harness.Observer.stop
+        switch failure {
+        | Some(exn) => raise(exn)
+        | None => ()
+        }
+
+        Assert.deepStrictEqual(
+          (groups(), activeEditor()),
+          (
+            [(1, true, [("other", diffTitle)]), (2, false, [("webview", "Agda")])],
+            Some(("Load.agda", 3, 0, false)),
+          ),
+        )
+      }),
+  )
+})
