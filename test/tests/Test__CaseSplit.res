@@ -1,6 +1,62 @@
 open Mocha
 open Test__Util
 
+describe("issue #441: case split through the variable prompt", () => {
+  This.timeout(10000)
+  let filename = "CaseSplitAfterHole.agda"
+  let fixture = ref("")
+  let withLF = text => text->String.replaceAll("\r\n", "\n")
+
+  Async.beforeEach(async () => fixture := (await File.read(Path.asset(filename)))->withLF)
+  Async.afterEach(async () => {
+    await Registry.removeAndDestroyAll()
+    await File.write(Path.asset(filename), fixture.contents)
+  })
+
+  Async.it("should split the minimal parse-error reproduction using the prompted variable", async () => {
+    let input = "data B : Set where b : B\nf : {A : Set} → B → B\nf x = {!!}\n"
+    let expected = "data B : Set where b : B\nf : {A : Set} → B → B\nf b = {!   !}\n"
+    await File.write(Path.asset(filename), input)
+    let ctx = await AgdaMode.makeAndLoad(filename)
+    let goal = Goals.getGoalByIndex(ctx.state.goals, 0)->Option.getExn
+    Editor.Cursor.set(
+      ctx.state.editor,
+      VSCode.TextDocument.positionAt(ctx.state.document, goal.start + 2),
+    )
+
+    // AgdaMode.case inserts its payload before invoking the command, bypassing
+    // the prompt. Leave the hole empty and submit the actual prompt callback.
+    let command = executeCommand("agda-mode.case")
+    let rec waitForPrompt = async attempts => {
+      if ctx.state.panelCache.prompt->Option.isNone {
+        if attempts == 0 {
+          Assert.fail("the case-split prompt was never opened")
+        }
+        await wait(5)
+        await waitForPrompt(attempts - 1)
+      }
+    }
+    try {
+      await waitForPrompt(1000)
+      switch ctx.state.panelCache.prompt {
+      | Some((_, _, callback)) => await callback(PromptSuccess("x"))
+      | None => Assert.fail("the case-split prompt was never opened")
+      }
+    } catch {
+    | exn =>
+      await State__View.Panel.interruptPrompt(ctx.state)
+      let _ = await command
+      raise(exn)
+    }
+    // The cached callback handles the reply, while the webview still awaits
+    // input. Dismiss that pending request before checking the complete result.
+    await State__View.Panel.interruptPrompt(ctx.state)
+    let _ = await command
+    Assert.deepStrictEqual(Editor.Text.getAll(ctx.state.document)->withLF, expected)
+    Assert.deepStrictEqual(Goals.size(ctx.state.goals), 1)
+  })
+})
+
 describe("agda-mode.case", () => {
   This.timeout(4000)
   let fileContent = ref("")
