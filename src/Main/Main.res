@@ -468,7 +468,7 @@ let activateWithoutContext = (
     | Load
     | Restart
     | InputMethod(Activate) =>
-      await PanelPlacement.ensure(editor, extensionUri)
+      await PanelPlacement.ensure(extensionUri)
       switch Registry.get(document) {
       | None =>
         let state = initialize(
