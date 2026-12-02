@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## v0.10.13 - 2026-12-02
+
+### Changed
+- #428: Offer the native ALS download on Linux only on Ubuntu 24.04+ x86_64; other Linux hosts get the WASM build, and download errors name the check that failed
+- #429: Offer to install or enable the ALS WASM Loader extension before using the WASM ALS, instead of failing after the download
+
+### Fixed
+- #430: Keep a diff or `(Working Tree)` view focused on Load and `\`, without opening a second tab of its file, and share space 70:30 with the bottom panel, reported by [@fredrik-bakke](https://github.com/fredrik-bakke)
+- #139: Enable semantic highlighting by default for Agda languages, reported by [@bzm3r](https://github.com/bzm3r)
+- Skip ALS responses with an unknown tag, or that cannot be decoded, instead of ending the command
+- Send ALS an empty capability list in its init options
+
 ## v0.10.12 - 2026-11-09
 
 ### Fixed
