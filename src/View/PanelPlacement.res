@@ -8,8 +8,11 @@
 // making a second group
 let pending: ref<option<promise<unit>>> = ref(None)
 
-let columnOf = (editor: VSCode.TextEditor.t): option<int> =>
-  editor->VSCode.TextEditor.viewColumn->Option.map(column => Obj.magic(column))
+// The group with focus. Every command that places the panel comes from the
+// active text editor, so this is the editor's group. Unlike the editor's own
+// view column, it is there for an editor in a diff as well.
+@module("vscode") @scope(("window", "tabGroups")) @val
+external activeTabGroup: {"viewColumn": int} = "activeTabGroup"
 
 let resizeForBottom = async (~editorColumn) => {
   let raw: EditorLayout.rawLayout = await VSCode.Commands.executeCommand0("vscode.getEditorLayout")
@@ -19,8 +22,10 @@ let resizeForBottom = async (~editorColumn) => {
   let _ = await VSCode.Commands.executeCommand1("vscode.setEditorLayout", EditorLayout.toVSCode(resized))
 }
 
-let place = async (editor: VSCode.TextEditor.t, extensionUri) => {
+let place = async extensionUri => {
   let position = Config.View.getPanelMountingPosition()
+  // read before the new group takes focus
+  let editorColumn = activeTabGroup["viewColumn"]
   // the new group becomes the active one
   let _ = await VSCode.Commands.executeCommand0(
     switch position {
@@ -30,9 +35,9 @@ let place = async (editor: VSCode.TextEditor.t, extensionUri) => {
   )
   let _ = Singleton.Panel.makeInActiveGroup(extensionUri)
 
-  switch (columnOf(editor), position) {
-  | (Some(editorColumn), Bottom) => await resizeForBottom(~editorColumn)
-  | _ => ()
+  switch position {
+  | Bottom => await resizeForBottom(~editorColumn)
+  | Right => ()
   }
 
   // back to the editor's group, which comes right before the panel's group.
@@ -42,12 +47,12 @@ let place = async (editor: VSCode.TextEditor.t, extensionUri) => {
   let _ = await VSCode.Commands.executeCommand0("workbench.action.focusPreviousGroup")
 }
 
-let ensure = async (editor, extensionUri) =>
+let ensure = async extensionUri =>
   switch (Singleton.Panel.get(), pending.contents) {
   | (Some(_), _) => ()
   | (None, Some(promise)) => await promise
   | (None, None) =>
-    let promise = place(editor, extensionUri)
+    let promise = place(extensionUri)
     pending := Some(promise)
     try {
       await promise
