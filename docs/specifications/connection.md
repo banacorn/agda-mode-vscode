@@ -93,7 +93,9 @@ The artifact directory name **MUST** be exactly the canonical artifact name with
 als-<releaseTag>-Agda-<agdaVersion>-<platform>
 ```
 
-For channel resolution, a compatible artifact is a canonical artifact that matches the current runtime platform.
+For channel resolution, a compatible artifact is a canonical artifact that matches the current runtime platform and whose Agda version is 2.7.0 or later.
+
+A connection to Agda, or to an ALS or WASM ALS whose Agda version is older than 2.7.0, **MUST** be refused. Cached artifacts whose Agda version is older than 2.7.0 **MUST NOT** be selected, but **MUST** still be recognized as canonical artifacts.
 
 A desktop host is native-eligible when it is:
 - Windows
