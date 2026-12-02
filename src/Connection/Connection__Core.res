@@ -322,9 +322,13 @@ module Module: Module = {
     Error.Establish.t,
   > => {
     switch await probeResolved(resolved, ~onProbeFlow) {
+    | Ok(path, IsAgda(agdaVersion)) if !Connection__Support.isSupportedAgdaVersion(agdaVersion) =>
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(agdaVersion), source))
     | Ok(path, IsAgda(agdaVersion)) =>
       let connection = await Agda.make(~cwd, path, agdaVersion)
       Ok(Agda(connection, path, agdaVersion))
+    | Ok(path, IsALS(_, agdaVersion, _)) if !Connection__Support.isSupportedAgdaVersion(agdaVersion) =>
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(agdaVersion), source))
     | Ok(path, IsALS(alsVersion, agdaVersion, lspOptions)) =>
       switch await ALS.make(
         Connection__Transport.ViaPipe(path, []),
