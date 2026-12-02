@@ -789,6 +789,82 @@ describe("Connection", () => {
     )
   })
 
+  describe("`make` with an unsupported Agda version", () => {
+    let oldAgdaMockPath = ref("")
+    let oldALSMockPath = ref("")
+    let minimumAgdaMockPath = ref("")
+
+    Async.before(
+      async () => {
+        oldAgdaMockPath :=
+          (await Candidate.Agda.mock(~version="2.6.4.3", ~name="agda-unsupported-mock"))
+        oldALSMockPath :=
+          (
+            await Candidate.ALS.mock(
+              ~alsVersion="6",
+              ~agdaVersion="2.6.4.3",
+              ~name="als-unsupported-mock",
+            )
+          )
+        minimumAgdaMockPath :=
+          (await Candidate.Agda.mock(~version="2.7.0", ~name="agda-minimum-mock"))
+      },
+    )
+
+    Async.after(
+      async () => {
+        await Candidate.Agda.destroy(oldAgdaMockPath.contents)
+        await Candidate.ALS.destroy(oldALSMockPath.contents)
+        await Candidate.Agda.destroy(minimumAgdaMockPath.contents)
+      },
+    )
+
+    let expectRefused = async path =>
+      switch await Connection.make(path, Connection.Error.Establish.FromConfig) {
+      | Ok(connection) =>
+        let _ = await Connection.destroy(Some(connection), Chan.make())
+        Assert.fail("Expected the connection to be refused")
+      | Error(errors) =>
+        Assert.deepStrictEqual(
+          findProbeByLocalPath(errors, path)->Option.map(((error, source)) => (
+            Connection__Error.Probe.toString(error),
+            source,
+          )),
+          Some((
+            "Agda v2.6.4.3 is not supported; agda-mode needs Agda v2.7.0 or later",
+            Connection.Error.Establish.FromConfig,
+          )),
+        )
+      }
+
+    Async.it(
+      "should refuse an Agda older than 2.7.0",
+      async () => await expectRefused(oldAgdaMockPath.contents),
+    )
+
+    Async.it(
+      "should refuse an ALS whose Agda is older than 2.7.0",
+      async () => await expectRefused(oldALSMockPath.contents),
+    )
+
+    Async.it(
+      "should accept Agda 2.7.0",
+      async () =>
+        switch await Connection.make(
+          minimumAgdaMockPath.contents,
+          Connection.Error.Establish.FromConfig,
+        ) {
+        | Ok(Agda(_, path, version) as connection) =>
+          let _ = await Connection.destroy(Some(connection), Chan.make())
+          Assert.deepStrictEqual((path, version), (minimumAgdaMockPath.contents, "2.7.0"))
+        | Ok(connection) =>
+          let _ = await Connection.destroy(Some(connection), Chan.make())
+          Assert.fail("Expected an Agda connection")
+        | Error(_) => Assert.fail("Expected Agda 2.7.0 to be accepted")
+        },
+    )
+  })
+
   describe("`fromPathsOrCommands`", () => {
     describe(
       "paths",
