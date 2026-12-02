@@ -93,8 +93,16 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     await State__View.DebugBuffer.restore(state)
     await State__View.Panel.display(state, Plain("Loading ..."), [])
     // Issue #26 - don't load the document in preview mode
-    let options = Some(VSCode.TextDocumentShowOptions.make(~preview=false, ()))
-    let _ = await VSCode.Window.showTextDocumentWithShowOptions(state.document, options)
+    switch VSCode.Window.activeTextEditor {
+    | Some(editor) if editor->VSCode.TextEditor.document === state.document =>
+      // Issue #430 - pin the editor the user is in, instead of showing the
+      // document again: that would open another editor in place of one with
+      // no view column, such as a side of a diff
+      let _ = await VSCode.Commands.executeCommand0("workbench.action.keepEditor")
+    | _ =>
+      let options = Some(VSCode.TextDocumentShowOptions.make(~preview=false, ()))
+      let _ = await VSCode.Window.showTextDocumentWithShowOptions(state.document, options)
+    }
     await sendAgdaRequest(Load)
   | Quit =>
     let _ = await State.destroy(state, true)
