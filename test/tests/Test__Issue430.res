@@ -65,8 +65,16 @@ let activeEditor = () =>
 // has settled.
 let fromDiff = async trigger => {
   await openDiff()
-  // quit when the scenario resets
-  Harness.loadedFiles := Array.concat(Harness.loadedFiles.contents, [Harness.fileOf("Load")])
+  // quit when the scenario resets. The path is spelled as the editor spells
+  // it, the same as `Harness.load` records it, so that `reset` sees one file
+  // and quits it once: on Windows `fileOf` differs in the drive letter's case.
+  VSCode.Window.activeTextEditor->Option.forEach(editor =>
+    Harness.loadedFiles :=
+      Array.concat(
+        Harness.loadedFiles.contents,
+        [editor->VSCode.TextEditor.document->VSCode.TextDocument.fileName],
+      )
+  )
   placeCursor(3, 0)
   Assert.deepStrictEqual(activeEditor(), Some(("Load.agda", 3, 0, false)))
 
