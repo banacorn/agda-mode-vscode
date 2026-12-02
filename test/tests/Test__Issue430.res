@@ -60,6 +60,38 @@ let activeEditor = () =>
     )
   })
 
+// Opens the diff with the cursor at `(3, 0)` of its modified side, runs
+// `trigger` there, and waits until the Agda panel has opened and the layout
+// has settled.
+let fromDiff = async trigger => {
+  await openDiff()
+  // quit when the scenario resets
+  Harness.loadedFiles := Array.concat(Harness.loadedFiles.contents, [Harness.fileOf("Load")])
+  placeCursor(3, 0)
+  Assert.deepStrictEqual(activeEditor(), Some(("Load.agda", 3, 0, false)))
+
+  let observer = Harness.Observer.make()
+  let failure = try {
+    await trigger()
+    await observer->Harness.Observer.settled(Harness.hangGuardMs, true)
+    None
+  } catch {
+  | exn => Some(exn)
+  }
+  observer->Harness.Observer.stop
+  switch failure {
+  | Some(exn) => raise(exn)
+  | None => ()
+  }
+}
+
+// the diff alone in the active group, the Agda panel alone in the next one,
+// and the cursor still where it was in the modified side
+let diffKept = (
+  [(1, true, [("other", diffTitle)]), (2, false, [("webview", "Agda")])],
+  Some(("Load.agda", 3, 0, false)),
+)
+
 describe("issue #430: Agda mode must not leave a diff editor", () => {
   This.timeout(60000)
 
@@ -67,33 +99,19 @@ describe("issue #430: Agda mode must not leave a diff editor", () => {
     "activating the input method from a diff keeps the diff focused",
     async () =>
       await Harness.withScenario(~position=Config.View.Bottom, async _ => {
-        await openDiff()
-        // quit when the scenario resets
-        Harness.loadedFiles := Array.concat(Harness.loadedFiles.contents, [Harness.fileOf("Load")])
-        placeCursor(3, 0)
-        Assert.deepStrictEqual(activeEditor(), Some(("Load.agda", 3, 0, false)))
-
-        let observer = Harness.Observer.make()
-        let failure = try {
+        await fromDiff(async () => {
           let _ = await VSCode.Commands.executeCommand0("agda-mode.input-symbol[Activate]")
-          await observer->Harness.Observer.settled(Harness.hangGuardMs, true)
-          None
-        } catch {
-        | exn => Some(exn)
-        }
-        observer->Harness.Observer.stop
-        switch failure {
-        | Some(exn) => raise(exn)
-        | None => ()
-        }
+        })
+        Assert.deepStrictEqual((groups(), activeEditor()), diffKept)
+      }),
+  )
 
-        Assert.deepStrictEqual(
-          (groups(), activeEditor()),
-          (
-            [(1, true, [("other", diffTitle)]), (2, false, [("webview", "Agda")])],
-            Some(("Load.agda", 3, 0, false)),
-          ),
-        )
+  Async.it(
+    "Load from a diff keeps the diff focused",
+    async () =>
+      await Harness.withScenario(~position=Config.View.Bottom, async channels => {
+        await fromDiff(async () => await Harness.load(channels))
+        Assert.deepStrictEqual((groups(), activeEditor()), diffKept)
       }),
   )
 })
