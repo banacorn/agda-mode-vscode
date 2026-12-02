@@ -87,6 +87,76 @@ describe("Request.encode", () => {
     })
   })
 
+  describe("for an Agda older than 2.7.0", () => {
+    let filepath = "/tmp/Test.agda"
+    let openDocument = content =>
+      VSCode.Workspace.openTextDocumentWithOptions(
+        Some({"content": content, "language": "plaintext"}),
+      )
+    let encode = (document, request) =>
+      Request.encode(document, "2.4.2.5", filepath, GHC, [], true, request)
+
+    let content = "-- 𝕄\r\nx = {! f\r\n  𝕄 !}\r\n"
+    let goal: Goal.t = {index: 0, indexString: "0", start: 11, end: 24}
+    let range = "(intervalsToRange (Just (mkAbsolute \"/tmp/Test.agda\")) [Interval (Pn () 12 2 7) (Pn () 19 3 5)])"
+
+    Async.it("should send the Agda 2.7 Load request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Load),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_load \"/tmp/Test.agda\" [] )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Compile request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Compile),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compile GHC \"/tmp/Test.agda\" [] )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ShowGoals request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ShowGoals(Simplified)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_metas Simplified )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Give request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Give(goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_give WithoutForce 0 " ++ range ++ " \"f\\n  𝕄\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Auto request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Auto(Simplified, goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_autoOne Simplified 0 " ++ range ++ " \"f\\n  𝕄\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ComputeNormalForm request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ComputeNormalForm(DefaultCompute, "x", goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compute DefaultCompute 0 noRange \"x\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ComputeNormalFormGlobal request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ComputeNormalFormGlobal(DefaultCompute, "x")),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compute_toplevel DefaultCompute \"x\" )",
+      )
+    })
+  })
+
   // Like the Emacs mode (agda2-goal-Range), the range of a goal spans its content between "{!" and "!}",
   // in Agda positions: code points from 1, with CRLF as one character.
   // The content is sent with LF line breaks, so that Agda counts it the same way.
