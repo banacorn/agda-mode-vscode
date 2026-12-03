@@ -75,17 +75,9 @@ let encode = (
   version,
   filepath: string,
   backend: Config__Backend.t,
-  libraryPath: array<string>,
   highlightingMethod: bool,
   request,
 ) => {
-  let libraryPath: string = {
-    // add the current directory to the front
-    libraryPath->Array.unshift(".")->ignore
-    // add quotes and then concatenate the paths with commas
-    libraryPath->Array.map(x => "\"" ++ (Parser.filepath(x) ++ "\""))->Array.join(", ")
-  }
-
   let highlightingMethod = highlightingMethod ? "Direct" : "Indirect"
 
   // the common first half

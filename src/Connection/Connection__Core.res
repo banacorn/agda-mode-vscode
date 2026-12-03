@@ -893,15 +893,13 @@ module Module: Module = {
     // encode the Request to some string (native paths)
     let encodeRequest = (document, version) => {
       let filepath = document->VSCode.TextDocument.fileName->Parser.filepath
-      let libraryPath = Config.getLibraryPath()
       let highlightingMethod = Config.Highlighting.getHighlightingMethod()
       let backend = Config.getBackend()
-      Request.encode(document, version, filepath, backend, libraryPath, highlightingMethod, request)
+      Request.encode(document, version, filepath, backend, highlightingMethod, request)
     }
 
     // encode the Request for WASM: map VS Code URI to WASI /workspace path
     let encodeRequestForWASM = (wasmLoader: WASMLoader.t, document, version) => {
-      let libraryPath = Config.getLibraryPath()
       let highlightingMethod = Config.Highlighting.getHighlightingMethod()
       let backend = Config.getBackend()
 
@@ -938,7 +936,7 @@ module Module: Module = {
         }
       }
 
-      Request.encode(document, version, filepath, backend, libraryPath, highlightingMethod, request)
+      Request.encode(document, version, filepath, backend, highlightingMethod, request)
     }
 
     switch connection {
