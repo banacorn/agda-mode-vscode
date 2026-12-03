@@ -56,6 +56,13 @@ module type Module = {
     ~cwd: string=?,
   ) => promise<result<t, Error.Establish.t>>
 
+  // refuses an ALS connection whose Agda is unsupported, closing it
+  let checkALSAgdaVersion: (
+    ALS.t,
+    string,
+    Error.Establish.pathSource,
+  ) => promise<result<ALS.t, Error.Establish.t>>
+
   // messaging
   let sendRequest: (
     t,
@@ -311,6 +318,17 @@ module Module: Module = {
     }
   }
 
+  let checkALSAgdaVersion = async (conn: ALS.t, path, source): result<
+    ALS.t,
+    Error.Establish.t,
+  > =>
+    if Connection__Support.isSupportedAgdaVersion(conn.agdaVersion) {
+      Ok(conn)
+    } else {
+      let _ = await ALS.destroy(conn)
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(conn.agdaVersion), source))
+    }
+
   let makeResolved = async (
     resolved: Candidate.Resolved.t,
     source: Error.Establish.pathSource,
@@ -322,9 +340,13 @@ module Module: Module = {
     Error.Establish.t,
   > => {
     switch await probeResolved(resolved, ~onProbeFlow) {
+    | Ok(path, IsAgda(agdaVersion)) if !Connection__Support.isSupportedAgdaVersion(agdaVersion) =>
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(agdaVersion), source))
     | Ok(path, IsAgda(agdaVersion)) =>
       let connection = await Agda.make(~cwd, path, agdaVersion)
       Ok(Agda(connection, path, agdaVersion))
+    | Ok(path, IsALS(_, agdaVersion, _)) if !Connection__Support.isSupportedAgdaVersion(agdaVersion) =>
+      Error(Error.Establish.fromProbeError(path, UnsupportedAgdaVersion(agdaVersion), source))
     | Ok(path, IsALS(alsVersion, agdaVersion, lspOptions)) =>
       switch await ALS.make(
         Connection__Transport.ViaPipe(path, []),
@@ -402,14 +424,18 @@ module Module: Module = {
                 Error.Establish.fromProbeError(path, CannotMakeConnectionWithALS(error), source),
               )
             | Ok(conn) =>
-              Ok(
-                ALSWASM(
-                  conn,
-                  wasmLoader,
-                  path,
-                  {agdaVersion: conn.agdaVersion, alsVersion: conn.alsVersion, lspOptions: None},
-                ),
-              )
+              switch await checkALSAgdaVersion(conn, path, source) {
+              | Error(error) => Error(error)
+              | Ok(conn) =>
+                Ok(
+                  ALSWASM(
+                    conn,
+                    wasmLoader,
+                    path,
+                    {agdaVersion: conn.agdaVersion, alsVersion: conn.alsVersion, lspOptions: None},
+                  ),
+                )
+              }
             }
             }
           }
@@ -867,15 +893,13 @@ module Module: Module = {
     // encode the Request to some string (native paths)
     let encodeRequest = (document, version) => {
       let filepath = document->VSCode.TextDocument.fileName->Parser.filepath
-      let libraryPath = Config.getLibraryPath()
       let highlightingMethod = Config.Highlighting.getHighlightingMethod()
       let backend = Config.getBackend()
-      Request.encode(document, version, filepath, backend, libraryPath, highlightingMethod, request)
+      Request.encode(document, version, filepath, backend, highlightingMethod, request)
     }
 
     // encode the Request for WASM: map VS Code URI to WASI /workspace path
     let encodeRequestForWASM = (wasmLoader: WASMLoader.t, document, version) => {
-      let libraryPath = Config.getLibraryPath()
       let highlightingMethod = Config.Highlighting.getHighlightingMethod()
       let backend = Config.getBackend()
 
@@ -912,7 +936,7 @@ module Module: Module = {
         }
       }
 
-      Request.encode(document, version, filepath, backend, libraryPath, highlightingMethod, request)
+      Request.encode(document, version, filepath, backend, highlightingMethod, request)
     }
 
     switch connection {

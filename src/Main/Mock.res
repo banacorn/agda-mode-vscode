@@ -6,7 +6,7 @@ module DownloadDescriptor = {
     Connection__Download__GitHub.Asset.url: "https://mock.url/download.zip",
     id: 123456,
     node_id: "mock_node_id",
-    name: "als-Agda-2.6.3-Windows-x64.zip",
+    name: "als-v6-Agda-2.8.0-windows.zip",
     label: Some(""),
     content_type: "application/zip",
     state: "uploaded",
@@ -22,9 +22,9 @@ module DownloadDescriptor = {
     html_url: "https://mock.url/html",
     id: 789012,
     node_id: "mock_release_node_id",
-    tag_name: "v0.2.10",
+    tag_name: "v6",
     target_commitish: "main",
-    name: "v0.2.10",
+    name: "v6",
     draft: false,
     prerelease: false,
     created_at: "2023-01-01T00:00:00Z",
@@ -37,7 +37,7 @@ module DownloadDescriptor = {
   let mockLatestALS = {
     Connection__Download__GitHub.DownloadDescriptor.asset: mockAsset,
     release: mockRelease,
-    saveAsFileName: "als-Agda-2.6.3-Windows-x64",
+    saveAsFileName: "latest-als",
   }
 
   // DevALS mock descriptor: asset name produces toVersionString "Agda v2.8.0 Language Server (dev build)"

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## Unreleased
+
+### Removed
+- Support for Agda 2.6.4.3 and earlier, including ALS builds that embed them: agda-mode now refuses to connect to them and no longer downloads them
+- The `agdaMode.libraryPath` setting, which did nothing since Agda 2.5.0; configure libraries with `.agda-lib` files instead
+
 ## v0.10.13 - 2026-12-02
 
 ### Changed

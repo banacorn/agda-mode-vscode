@@ -296,3 +296,52 @@ describe("installDidCloseErrorSuppression", () => {
     },
   )
 })
+
+describe("checkALSAgdaVersion", () => {
+  let makeFakeWASMALS = (fakeClient, agdaVersion): Connection__Endpoint__ALS.t => {
+    client: makeFakeLSPConnection(
+      fakeClient,
+      Connection__Transport.ViaPipe("fake.wasm", []),
+      Chan.make(),
+      Chan.make(),
+    ),
+    agdaVersion,
+    alsVersion: Some("6"),
+    method: Connection__Transport.ViaPipe("fake.wasm", []),
+  }
+
+  Async.it("should close a WASM ALS whose Agda is older than 2.7.0", async () => {
+    let fakeClient = makeFakeLanguageClient()
+    let result = await Connection.checkALSAgdaVersion(
+      makeFakeWASMALS(fakeClient, "2.6.4.3"),
+      "fake.wasm",
+      Connection.Error.Establish.FromConfig,
+    )
+    let refusal = switch result {
+    | Ok(_) => None
+    | Error(errors) =>
+      errors.probes
+      ->Dict.get("fake.wasm")
+      ->Option.map(((error, source)) => (Connection__Error.Probe.toString(error), source))
+    }
+    Assert.deepStrictEqual(
+      refusal,
+      Some((
+        "Agda v2.6.4.3 is not supported; agda-mode needs Agda v2.7.0 or later",
+        Connection.Error.Establish.FromConfig,
+      )),
+    )
+    Assert.deepStrictEqual(fakeClient->getStopCallCount, 1)
+  })
+
+  Async.it("should keep a WASM ALS whose Agda is 2.7.0", async () => {
+    let fakeClient = makeFakeLanguageClient()
+    let result = await Connection.checkALSAgdaVersion(
+      makeFakeWASMALS(fakeClient, "2.7.0"),
+      "fake.wasm",
+      Connection.Error.Establish.FromConfig,
+    )
+    Assert.deepStrictEqual(Result.isOk(result), true)
+    Assert.deepStrictEqual(fakeClient->getStopCallCount, 0)
+  })
+})

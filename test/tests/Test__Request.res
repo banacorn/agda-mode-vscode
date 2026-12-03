@@ -12,7 +12,7 @@ describe("Request.encode", () => {
 
       open Config__Backend
       [GHC, GHCNoMain, LaTeX, QuickLaTeX, JS, HTML, Dot]->Array.forEach(backend => {
-        let actual = Request.encode(document, "2.7.0", filepath, backend, [], true, Request.Compile)
+        let actual = Request.encode(document, "2.7.0", filepath, backend, true, Request.Compile)
         let expected =
           `IOTCM "${filepath}" NonInteractive Direct( Cmd_compile ${Config__Backend.encode(
               backend,
@@ -29,7 +29,7 @@ describe("Request.encode", () => {
         Some({"content": content, "language": "plaintext"}),
       )
     let encode = (document, version, highlightingMethod, request) =>
-      Request.encode(document, version, filepath, GHC, [], highlightingMethod, request)
+      Request.encode(document, version, filepath, GHC, highlightingMethod, request)
 
     Async.it("should send Cmd_highlight with the Agda 2.8+ range and Direct highlighting", async () => {
       let document = await openDocument("f = suc zero")
@@ -40,7 +40,7 @@ describe("Request.encode", () => {
       Assert.strictEqual(actual, expected)
     })
 
-    Async.it("should send Cmd_highlight with the Agda 2.5.1-2.7 range and Direct highlighting, even when Indirect is configured", async () => {
+    Async.it("should send Cmd_highlight with the Agda 2.7 range and Direct highlighting, even when Indirect is configured", async () => {
       let document = await openDocument("f = suc zero")
       let actual = encode(document, "2.7.0", false, Request.Highlight(3, 4, 12))
       let expected =
@@ -49,12 +49,12 @@ describe("Request.encode", () => {
       Assert.strictEqual(actual, expected)
     })
 
-    Async.it("should send Cmd_highlight with the pre-2.5.1 range", async () => {
+    Async.it("should send Cmd_highlight with the Agda 2.7 range to an older Agda", async () => {
       let document = await openDocument("f = suc zero")
       let actual = encode(document, "2.5.0", true, Request.Highlight(3, 4, 12))
       let expected =
         "IOTCM \"/tmp/Test.agda\" Interactive Direct( Cmd_highlight 3 " ++
-        "(Range [Interval (Pn (Just (mkAbsolute \"/tmp/Test.agda\")) 5 1 5) (Pn (Just (mkAbsolute \"/tmp/Test.agda\")) 13 1 13)]) " ++ "\"suc zero\" )"
+        "(intervalsToRange (Just (mkAbsolute \"/tmp/Test.agda\")) [Interval (Pn () 5 1 5) (Pn () 13 1 13)]) " ++ "\"suc zero\" )"
       Assert.strictEqual(actual, expected)
     })
 
@@ -87,6 +87,76 @@ describe("Request.encode", () => {
     })
   })
 
+  describe("for an Agda older than 2.7.0", () => {
+    let filepath = "/tmp/Test.agda"
+    let openDocument = content =>
+      VSCode.Workspace.openTextDocumentWithOptions(
+        Some({"content": content, "language": "plaintext"}),
+      )
+    let encode = (document, request) =>
+      Request.encode(document, "2.4.2.5", filepath, GHC, true, request)
+
+    let content = "-- 𝕄\r\nx = {! f\r\n  𝕄 !}\r\n"
+    let goal: Goal.t = {index: 0, indexString: "0", start: 11, end: 24}
+    let range = "(intervalsToRange (Just (mkAbsolute \"/tmp/Test.agda\")) [Interval (Pn () 12 2 7) (Pn () 19 3 5)])"
+
+    Async.it("should send the Agda 2.7 Load request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Load),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_load \"/tmp/Test.agda\" [] )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Compile request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Compile),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compile GHC \"/tmp/Test.agda\" [] )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ShowGoals request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ShowGoals(Simplified)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_metas Simplified )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Give request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Give(goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_give WithoutForce 0 " ++ range ++ " \"f\\n  𝕄\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 Auto request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.Auto(Simplified, goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_autoOne Simplified 0 " ++ range ++ " \"f\\n  𝕄\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ComputeNormalForm request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ComputeNormalForm(DefaultCompute, "x", goal)),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compute DefaultCompute 0 noRange \"x\" )",
+      )
+    })
+
+    Async.it("should send the Agda 2.7 ComputeNormalFormGlobal request", async () => {
+      let document = await openDocument(content)
+      Assert.strictEqual(
+        encode(document, Request.ComputeNormalFormGlobal(DefaultCompute, "x")),
+        "IOTCM \"/tmp/Test.agda\" NonInteractive Direct( Cmd_compute_toplevel DefaultCompute \"x\" )",
+      )
+    })
+  })
+
   // Like the Emacs mode (agda2-goal-Range), the range of a goal spans its content between "{!" and "!}",
   // in Agda positions: code points from 1, with CRLF as one character.
   // The content is sent with LF line breaks, so that Agda counts it the same way.
@@ -97,7 +167,7 @@ describe("Request.encode", () => {
         Some({"content": content, "language": "plaintext"}),
       )
     let encode = (document, request) =>
-      Request.encode(document, "2.9.0", filepath, GHC, [], true, request)
+      Request.encode(document, "2.9.0", filepath, GHC, true, request)
 
     // "𝕄" is one code point but two UTF-16 code units
     let content = "-- 𝕄\r\nx = {! f\r\n  𝕄 !}\r\n"

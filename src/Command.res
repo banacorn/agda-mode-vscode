@@ -40,13 +40,6 @@ module ComputeMode = {
     | IgnoreAbstract => "IgnoreAbstract"
     | UseShowInstance => "UseShowInstance"
     }
-
-  let ignoreAbstract = x =>
-    switch x {
-    | DefaultCompute => false
-    | IgnoreAbstract => true
-    | UseShowInstance => true
-    }
 }
 
 module InputMethod = {

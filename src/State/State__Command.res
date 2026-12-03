@@ -223,14 +223,19 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
             placeholder,
             value: None,
           },
-          async expr =>
-            if expr == "" {
-              await sendAgdaRequest(Case(goal))
-            } else {
-              // place the queried expression in the goal
+          async expr => {
+            if expr != "" {
+              // Inserting the prompted expression can change the goal's range.
               await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await sendAgdaRequest(Case(goal))
-            },
+              await state.goals->Goals.waitUntilNotBusy
+            }
+            switch Goals.getGoalByIndex(state.goals, goal.index) {
+            | None => await State__View.Panel.displayOutOfGoalError(state)
+            | Some(updatedGoal) =>
+              Goals.markAsCaseSplited(state.goals, updatedGoal)
+              await sendAgdaRequest(Case(updatedGoal))
+            }
+          },
         )
       } else {
         await sendAgdaRequest(Case(goal))

@@ -249,21 +249,7 @@ Sort _0  [ at /path/to/agda/examples/A.agda:11,5-20 ]
     Assert.deepStrictEqual(actual, expected)
   })
 
-  it("should parse goals + errors", () => {
-    let raw = `?0 : _2
-
-———— Errors ————————————————————————————————————————————————
-Unsolved constraints`
-    let actual = Emacs__Parser2.parseAllGoalsWarnings("*All Goals, Errors*", raw)
-    let expected = Dict.fromArray([
-      ("interactionMetas", ["?0 : _2"]),
-      ("errors", ["Unsolved constraints"]),
-    ])
-    Assert.deepStrictEqual(actual, expected)
-  })
-
-  // #371: since Agda 2.7, the divider before the errors is
-  // `———— Error ————…` instead of `———— Errors ————…`.
+  // #371: the divider before the errors is `———— Error ————…`.
   it("should parse goals + errors with the Error divider", () => {
     let raw = `?0 : Nat
 ———— Error —————————————————————————————————————————————————
@@ -399,8 +385,7 @@ when checking that the clause a has type _8`,
     ])->tempNormalize
     Assert.deepStrictEqual(actual, expected)
   })
-  // #371: since Agda 2.7, the divider before the warnings of an error is
-  // `———— Warnings ————…` instead of `———— Warning(s) ————…`.
+  // #371: the divider before the warnings of an error is `———— Warnings ————…`.
   it("should parse an error + warnings with the Warnings divider", () => {
     let raw = `———— Error —————————————————————————————————————————————————
 /path/to/agda/examples/A.agda:10.1-11.16: error: [TerminationIssue]
@@ -426,46 +411,6 @@ Termination checking failed for the following function:
           `/path/to/agda/examples/A.agda:7.10-11: warning: -W[no]UserWarning
 MATRIX_WARNING
 when scope checking A`,
-        ],
-      ),
-    ])->tempNormalize
-    Assert.deepStrictEqual(actual, expected)
-  })
-  it("should parse an error + warnings", () => {
-    let raw = `———— Error —————————————————————————————————————————————————
-/path/to/agda/examples/A.agda:15,1-2
-The right-hand side can only be omitted if there is an absurd
-pattern, () or {}, in the left-hand side.
-when checking that the clause a has type _8
-
-———— Warning(s) ————————————————————————————————————————————
-/path/to/agda/examples/A.agda:17,1-8
-The following names are declared but not accompanied by a
-definition: boo
-/path/to/agda/examples/A.agda:9,1-10
-Unreachable clause
-when checking the definition of _+_`
-    let actual = Emacs__Parser2.parseError(raw)
-    let expected = Dict.fromArray([
-      (
-        "errors",
-        [
-          `/path/to/agda/examples/A.agda:15,1-2
-The right-hand side can only be omitted if there is an absurd
-pattern, () or {}, in the left-hand side.
-when checking that the clause a has type _8`,
-        ],
-      ),
-      (
-        // #371: in the order Agda emits them
-        "warnings",
-        [
-          `/path/to/agda/examples/A.agda:17,1-8
-The following names are declared but not accompanied by a
-definition: boo`,
-          `/path/to/agda/examples/A.agda:9,1-10
-Unreachable clause
-when checking the definition of _+_`,
         ],
       ),
     ])->tempNormalize

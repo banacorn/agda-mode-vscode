@@ -86,7 +86,10 @@ let findReleaseManagedDownloaded = async (
         await findInArtifacts(releaseName, artifacts, i + 1)
       } else {
         switch Connection__Download__DownloadArtifact.parseName(artifactName) {
-        | Some(artifact) if artifact.releaseTag == releaseName && acceptArtifact(artifact) =>
+        | Some(artifact)
+            if artifact.releaseTag == releaseName &&
+              acceptArtifact(artifact) &&
+              Connection__Support.isSupportedAgdaVersion(artifact.agdaVersion) =>
           let executableUri = VSCode.Uri.joinPath(releasesUri, [
             releaseName,
             artifactName,
