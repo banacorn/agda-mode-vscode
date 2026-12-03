@@ -246,16 +246,6 @@ module View = {
     }
   }
 }
-// Library path
-let getLibraryPath = () => {
-  let raw =
-    Workspace.getConfiguration(Some("agdaMode"), None)
-    ->WorkspaceConfiguration.get("libraryPath")
-    ->Option.getOr("")
-  // split by comma, and clean them up
-  raw->String.split(",")->Array.filter(x => x !== "")->Array.map(Parser.filepath)
-}
-
 module Highlighting = {
   // Highlighting method
   let getHighlightingMethod = () => {

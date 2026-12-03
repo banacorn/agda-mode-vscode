@@ -12,7 +12,7 @@ describe("Request.encode", () => {
 
       open Config__Backend
       [GHC, GHCNoMain, LaTeX, QuickLaTeX, JS, HTML, Dot]->Array.forEach(backend => {
-        let actual = Request.encode(document, "2.7.0", filepath, backend, [], true, Request.Compile)
+        let actual = Request.encode(document, "2.7.0", filepath, backend, true, Request.Compile)
         let expected =
           `IOTCM "${filepath}" NonInteractive Direct( Cmd_compile ${Config__Backend.encode(
               backend,
@@ -29,7 +29,7 @@ describe("Request.encode", () => {
         Some({"content": content, "language": "plaintext"}),
       )
     let encode = (document, version, highlightingMethod, request) =>
-      Request.encode(document, version, filepath, GHC, [], highlightingMethod, request)
+      Request.encode(document, version, filepath, GHC, highlightingMethod, request)
 
     Async.it("should send Cmd_highlight with the Agda 2.8+ range and Direct highlighting", async () => {
       let document = await openDocument("f = suc zero")
@@ -94,7 +94,7 @@ describe("Request.encode", () => {
         Some({"content": content, "language": "plaintext"}),
       )
     let encode = (document, request) =>
-      Request.encode(document, "2.4.2.5", filepath, GHC, [], true, request)
+      Request.encode(document, "2.4.2.5", filepath, GHC, true, request)
 
     let content = "-- 𝕄\r\nx = {! f\r\n  𝕄 !}\r\n"
     let goal: Goal.t = {index: 0, indexString: "0", start: 11, end: 24}
@@ -167,7 +167,7 @@ describe("Request.encode", () => {
         Some({"content": content, "language": "plaintext"}),
       )
     let encode = (document, request) =>
-      Request.encode(document, "2.9.0", filepath, GHC, [], true, request)
+      Request.encode(document, "2.9.0", filepath, GHC, true, request)
 
     // "𝕄" is one code point but two UTF-16 code units
     let content = "-- 𝕄\r\nx = {! f\r\n  𝕄 !}\r\n"
