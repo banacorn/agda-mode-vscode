@@ -251,4 +251,44 @@ describe("Config", () => {
       },
     )
   })
+
+  describe("libraryPath", () => {
+    Async.it("should not be contributed in package.json", async () => {
+      let packageJsonPath = Test__Util.Path.toAbsolute("../../../../package.json")
+      let content = NodeJs.Fs.readFileSync(packageJsonPath)->NodeJs.Buffer.toString
+      let json = JSON.parseExn(content)
+
+      // Navigate to contributes.configuration.properties
+      let properties = switch json {
+      | Object(root) =>
+        root
+        ->Dict.get("contributes")
+        ->Option.flatMap(v =>
+          switch v {
+          | Object(contributes) => contributes->Dict.get("configuration")
+          | _ => None
+          }
+        )
+        ->Option.flatMap(v =>
+          switch v {
+          | Object(config) => config->Dict.get("properties")
+          | _ => None
+          }
+        )
+        ->Option.flatMap(v =>
+          switch v {
+          | Object(properties) => Some(properties)
+          | _ => None
+          }
+        )
+      | _ => None
+      }
+
+      switch properties {
+      | Some(properties) =>
+        Assert.deepStrictEqual(properties->Dict.get("agdaMode.libraryPath"), None)
+      | None => Assert.fail("package.json has no contributes.configuration.properties")
+      }
+    })
+  })
 })
