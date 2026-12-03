@@ -528,7 +528,7 @@ describe("Download", () => {
       )
 
     Async.it(
-      "should return 6 items (3 native + 3 wasm) for MacOS_Arm with 3 Agda versions",
+      "should return 4 items (2 native + 2 wasm) for MacOS_Arm, leaving out Agda older than 2.7.0",
       async () => {
         await withTempStorage("agda-devals-availability-", async (_tempDir, storageUri) => {
           let platform = makeDevALSPlatform()
@@ -547,22 +547,12 @@ describe("Download", () => {
             },
             {
               downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.MacOSArm64,
-            },
-            {
-              downloaded: false,
               versionString: "Agda v2.8.0 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
             {
               downloaded: false,
               versionString: "Agda v2.7.0.1 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.Wasm,
-            },
-            {
-              downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
           ])
@@ -601,22 +591,12 @@ describe("Download", () => {
             },
             {
               downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.MacOSArm64,
-            },
-            {
-              downloaded: false,
               versionString: "Agda v2.8.0 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
             {
               downloaded: false,
               versionString: "Agda v2.7.0.1 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.Wasm,
-            },
-            {
-              downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
           ])
@@ -649,22 +629,12 @@ describe("Download", () => {
             },
             {
               downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.MacOSArm64,
-            },
-            {
-              downloaded: false,
               versionString: "Agda v2.8.0 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
             {
               downloaded: false,
               versionString: "Agda v2.7.0.1 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.Wasm,
-            },
-            {
-              downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
           ])
@@ -683,7 +653,7 @@ describe("Download", () => {
     })
 
     Async.it(
-      "should return 3 wasm items for Web platform with DevALS",
+      "should return 2 wasm items for Web platform with DevALS",
       async () => {
         await withTempStorage("agda-devals-web-availability-", async (_tempDir, storageUri) => {
           let releases = [makeDevRelease()]
@@ -729,11 +699,6 @@ describe("Download", () => {
             {
               downloaded: false,
               versionString: "Agda v2.7.0.1 Language Server (dev build)",
-              platform: Connection__Download__DownloadArtifact.Platform.Wasm,
-            },
-            {
-              downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server (dev build)",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
           ])
@@ -949,6 +914,63 @@ describe("Download", () => {
       }
     })
 
+    it("should fall back past a release with only Agda older than 2.7.0", () => {
+      let makeAsset = (tag, name): Connection__Download__GitHub.Asset.t => {
+        url: "https://github.com/agda/agda-language-server/releases/download/" ++ tag ++ "/" ++ name,
+        id: 1,
+        node_id: "",
+        name,
+        label: None,
+        content_type: "application/zip",
+        state: "uploaded",
+        size: 1000000,
+        created_at: "2025-01-01T00:00:00Z",
+        updated_at: "2025-01-01T00:00:00Z",
+        browser_download_url: "https://github.com/agda/agda-language-server/releases/download/" ++ tag ++ "/" ++ name,
+      }
+
+      let makeRelease = (tag, published_at, assets): Connection__Download__GitHub.Release.t => {
+        url: "",
+        assets_url: "",
+        upload_url: "",
+        html_url: "",
+        id: 1,
+        node_id: "",
+        tag_name: tag,
+        target_commitish: "main",
+        name: tag,
+        draft: false,
+        prerelease: false,
+        created_at: published_at,
+        published_at,
+        assets,
+        tarball_url: "",
+        zipball_url: "",
+        body: None,
+      }
+
+      let v7Release = makeRelease("v7", "2025-06-01T00:00:00Z", [
+        makeAsset("v7", "als-v7-Agda-2.6.4.3-windows.zip"),
+      ])
+      let v6Release = makeRelease("v6", "2025-01-01T00:00:00Z", [
+        makeAsset("v6", "als-v6-Agda-2.8.0-windows.zip"),
+      ])
+
+      let result = Connection__Download__Channel.Latest.toDownloadOrder(
+        [v7Release, v6Release],
+        Connection__Download__Platform.Windows,
+      )
+
+      switch result {
+      | Error(_) => Assert.fail("expected Ok but got Error")
+      | Ok(descriptor) =>
+        Assert.deepStrictEqual(
+          (descriptor.release.name, descriptor.asset.name),
+          ("v6", "als-v6-Agda-2.8.0-windows.zip"),
+        )
+      }
+    })
+
     it("should skip prerelease/draft releases and pick stable v6", () => {
       let makeAsset = (tag, name): Connection__Download__GitHub.Asset.t => {
         url: "https://github.com/agda/agda-language-server/releases/download/" ++ tag ++ "/" ++ name,
@@ -1035,7 +1057,7 @@ describe("Download", () => {
     })
 
     Async.it(
-      "should return 3 wasm items for Web platform with LatestALS",
+      "should return 2 wasm items for Web platform with LatestALS",
       async () => {
         await withTempStorage("agda-latestals-web-availability-", async (_tempDir, storageUri) => {
           let releases = [makeLatestRelease()]
@@ -1088,11 +1110,6 @@ describe("Download", () => {
             {
               downloaded: false,
               versionString: "Agda v2.7.0.1 Language Server v6",
-              platform: Connection__Download__DownloadArtifact.Platform.Wasm,
-            },
-            {
-              downloaded: false,
-              versionString: "Agda v2.6.4.3 Language Server v6",
               platform: Connection__Download__DownloadArtifact.Platform.Wasm,
             },
           ])
@@ -1696,6 +1713,46 @@ describe("Download", () => {
           let wasmFile = NodeJs.Path.join([wasmDir, "als.wasm"])
 
           await NodeJs.Fs.mkdir(wasmDir, {recursive: true, mode: 0o777})
+          NodeJs.Fs.writeFileSync(wasmFile, NodeJs.Buffer.fromString("mock wasm"))
+
+          let result = await Connection__Download__ManagedStorage.findAnyDownloadedForPlatform(
+            globalStorageUri,
+            Connection__Download__Platform.MacOS_Arm,
+          )
+
+          let wasmUri = VSCode.Uri.joinPath(globalStorageUri, [
+            "releases",
+            "dev",
+            "als-dev-Agda-2.8.0-wasm",
+            "als.wasm",
+          ])
+          Assert.deepStrictEqual(result, Some(VSCode.Uri.toString(wasmUri)))
+        })
+      },
+    )
+
+    Async.it(
+      "should skip a cached artifact of Agda older than 2.7.0",
+      async () => {
+        await withTempStorage("platform-devals-unsupported-", async (tempDir, globalStorageUri) => {
+          let nativeDir = NodeJs.Path.join([
+            tempDir,
+            "releases",
+            "dev",
+            "als-dev-Agda-2.6.4.3-macos-arm64",
+          ])
+          let wasmDir = NodeJs.Path.join([
+            tempDir,
+            "releases",
+            "dev",
+            "als-dev-Agda-2.8.0-wasm",
+          ])
+          let nativeExecutable = NodeJs.Path.join([nativeDir, "als"])
+          let wasmFile = NodeJs.Path.join([wasmDir, "als.wasm"])
+
+          await NodeJs.Fs.mkdir(nativeDir, {recursive: true, mode: 0o777})
+          await NodeJs.Fs.mkdir(wasmDir, {recursive: true, mode: 0o777})
+          NodeJs.Fs.writeFileSync(nativeExecutable, NodeJs.Buffer.fromString("mock executable"))
           NodeJs.Fs.writeFileSync(wasmFile, NodeJs.Buffer.fromString("mock wasm"))
 
           let result = await Connection__Download__ManagedStorage.findAnyDownloadedForPlatform(

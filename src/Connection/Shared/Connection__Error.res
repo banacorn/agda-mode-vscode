@@ -100,6 +100,7 @@ module Probe = {
     | CannotDetermineAgdaOrALS(Connection__Process__Exec.Error.t) // cannot determine if it's Agda or ALS
     | CannotMakeConnectionWithALS(CommWithALS.t)
     | CannotMakeConnectionWithALSWASMYet(string) // reason for failure
+    | UnsupportedAgdaVersion(string) // Agda version
 
   let toString = x =>
     switch x {
@@ -116,6 +117,11 @@ module Probe = {
     | CannotMakeConnectionWithALS(e) =>
       "Cannot make connection with Agda Language Server: " ++ snd(CommWithALS.toString(e))
     | CannotMakeConnectionWithALSWASMYet(reason) => "WASM connection failed: " ++ reason
+    | UnsupportedAgdaVersion(version) =>
+      "Agda v" ++
+      version ++
+      " is not supported; agda-mode needs Agda v" ++
+      Connection__Support.minimumAgdaVersion ++ " or later"
     }
 }
 

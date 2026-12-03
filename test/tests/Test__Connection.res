@@ -556,7 +556,7 @@ describe("Connection", () => {
     Async.before(
       async () => {
         // Setup Agda mock
-        agdaMockPath := (await Candidate.Agda.mock(~version="2.6.3", ~name="agda-make-mock"))
+        agdaMockPath := (await Candidate.Agda.mock(~version="2.7.0.1", ~name="agda-make-mock"))
         // Setup ALS mock
         alsMockPath :=
           (
@@ -594,7 +594,7 @@ describe("Connection", () => {
           switch connection {
           | Agda(_, path, version) =>
             Assert.deepStrictEqual(path, agdaMockPath.contents)
-            Assert.deepStrictEqual(version, "2.6.3")
+            Assert.deepStrictEqual(version, "2.7.0.1")
           | ALS(_, _, _) => Assert.fail("Expected Agda connection, got ALS")
           | ALSWASM(_, _, _, _) => Assert.fail("Expected Agda connection, got ALSWASM")
           }
@@ -786,6 +786,82 @@ describe("Connection", () => {
           }
         }
       },
+    )
+  })
+
+  describe("`make` with an unsupported Agda version", () => {
+    let oldAgdaMockPath = ref("")
+    let oldALSMockPath = ref("")
+    let minimumAgdaMockPath = ref("")
+
+    Async.before(
+      async () => {
+        oldAgdaMockPath :=
+          (await Candidate.Agda.mock(~version="2.6.4.3", ~name="agda-unsupported-mock"))
+        oldALSMockPath :=
+          (
+            await Candidate.ALS.mock(
+              ~alsVersion="6",
+              ~agdaVersion="2.6.4.3",
+              ~name="als-unsupported-mock",
+            )
+          )
+        minimumAgdaMockPath :=
+          (await Candidate.Agda.mock(~version="2.7.0", ~name="agda-minimum-mock"))
+      },
+    )
+
+    Async.after(
+      async () => {
+        await Candidate.Agda.destroy(oldAgdaMockPath.contents)
+        await Candidate.ALS.destroy(oldALSMockPath.contents)
+        await Candidate.Agda.destroy(minimumAgdaMockPath.contents)
+      },
+    )
+
+    let expectRefused = async path =>
+      switch await Connection.make(path, Connection.Error.Establish.FromConfig) {
+      | Ok(connection) =>
+        let _ = await Connection.destroy(Some(connection), Chan.make())
+        Assert.fail("Expected the connection to be refused")
+      | Error(errors) =>
+        Assert.deepStrictEqual(
+          findProbeByLocalPath(errors, path)->Option.map(((error, source)) => (
+            Connection__Error.Probe.toString(error),
+            source,
+          )),
+          Some((
+            "Agda v2.6.4.3 is not supported; agda-mode needs Agda v2.7.0 or later",
+            Connection.Error.Establish.FromConfig,
+          )),
+        )
+      }
+
+    Async.it(
+      "should refuse an Agda older than 2.7.0",
+      async () => await expectRefused(oldAgdaMockPath.contents),
+    )
+
+    Async.it(
+      "should refuse an ALS whose Agda is older than 2.7.0",
+      async () => await expectRefused(oldALSMockPath.contents),
+    )
+
+    Async.it(
+      "should accept Agda 2.7.0",
+      async () =>
+        switch await Connection.make(
+          minimumAgdaMockPath.contents,
+          Connection.Error.Establish.FromConfig,
+        ) {
+        | Ok(Agda(_, path, version) as connection) =>
+          let _ = await Connection.destroy(Some(connection), Chan.make())
+          Assert.deepStrictEqual((path, version), (minimumAgdaMockPath.contents, "2.7.0"))
+        | Ok(connection) =>
+          let _ = await Connection.destroy(Some(connection), Chan.make())
+          Assert.fail("Expected an Agda connection")
+        | Error(_) => Assert.fail("Expected Agda 2.7.0 to be accepted")
+        },
     )
   })
 
@@ -1223,7 +1299,7 @@ describe("Connection", () => {
 
         // Setup mock Agda using Test__Util
         let agdaMockPath = await Test__Util.Candidate.Agda.mock(
-          ~version="2.6.4",
+          ~version="2.7.0.1",
           ~name="agda-mock-for-make",
         )
 
@@ -1245,14 +1321,14 @@ describe("Connection", () => {
               // VERIFY: ConnectedToAgda event was logged with exact details
               Assert.deepStrictEqual(
                 loggedEvents,
-                [Log.Connection(Log.Connection.ConnectedToAgda(agdaMockPath, "2.6.4"))],
+                [Log.Connection(Log.Connection.ConnectedToAgda(agdaMockPath, "2.7.0.1"))],
               )
 
               // VERIFY: Connection type matches logged event
               switch connection {
               | Agda(_, path, version) =>
                 Assert.deepStrictEqual(path, agdaMockPath)
-                Assert.deepStrictEqual(version, "2.6.4")
+                Assert.deepStrictEqual(version, "2.7.0.1")
               | _ => Assert.fail("Expected Agda connection")
               }
 
@@ -1516,7 +1592,7 @@ describe("Connection", () => {
 
         // Setup mock Agda
         let agdaMockPath = await Test__Util.Candidate.Agda.mock(
-          ~version="2.6.4",
+          ~version="2.7.0.1",
           ~name="agda-mock-for-path-priority",
         )
 
@@ -1547,14 +1623,14 @@ describe("Connection", () => {
               // Should have logged connection to the mock path
               Assert.deepStrictEqual(
                 loggedEvents,
-                [Log.Connection(Log.Connection.ConnectedToAgda(agdaMockPath, "2.6.4"))],
+                [Log.Connection(Log.Connection.ConnectedToAgda(agdaMockPath, "2.7.0.1"))],
               )
 
               // Connection should match the mock
               switch connection {
               | Agda(_, path, version) =>
                 Assert.deepStrictEqual(path, agdaMockPath)
-                Assert.deepStrictEqual(version, "2.6.4")
+                Assert.deepStrictEqual(version, "2.7.0.1")
               | _ => Assert.fail("Expected Agda connection")
               }
 

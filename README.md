@@ -4,6 +4,8 @@
 
 If you have [Agda](https://agda.readthedocs.io/en/latest/getting-started/installation.html) properly installed (to check this in your terminal, type `agda` and see if it's on your machine). Open an Agda file and you should be able to load it by typing <kbd>C-c</kbd> <kbd>C-l</kbd>.
 
+agda-mode needs Agda 2.7.0 or later. For Agda Language Server, this is the version of Agda it is built with.
+
 It's okay if you don't have Agda installed, we can also download and install [Agda Language Server](https://github.com/agda/agda-language-server) for you on Windows, macOS, or Ubuntu.
 
 On Linux, the native Agda Language Server is only offered on Ubuntu 24.04 or later on x86_64. Other Linux systems get the WASM build instead, or you can add a local Agda or ALS to `agdaMode.connection.paths`.
