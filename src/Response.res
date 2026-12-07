@@ -303,7 +303,10 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
           let annotations =
             xs
             ->Array.sliceToEnd(~start=4)
-            ->Array.filterMap(Token.parse)
+            // drop aspect names agda-mode does not know, such as Agda 2.9's `url`
+            ->Array.filterMap(x =>
+              Token.parseWith(~aspect=Highlighting__AgdaAspect.parseKnown, x)
+            )
             ->Array.map(token => {...token, start: token.start + 1, end: token.end + 1})
           Ok(DisplayInfo(info, annotations))
         | None => err(12)

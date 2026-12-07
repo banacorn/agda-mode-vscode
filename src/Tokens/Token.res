@@ -38,8 +38,10 @@ let toString = self =>
   ") " ++
   toStringWithoutOffsets(self)
 
-// Parse token from SExpression
-let parse: Parser.SExpression.t => option<t<agdaOffset>> = x => {
+// Parse token from SExpression, with `aspect` parsing each aspect name (`None` drops it)
+let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): option<
+  t<agdaOffset>,
+> => {
   open Parser.SExpression
   switch x {
   | A(_) => None
@@ -52,7 +54,7 @@ let parse: Parser.SExpression.t => option<t<agdaOffset>> = x => {
             index => {
               start: start - 1,
               end: end - 1,
-              aspects: flatten(aspects)->Array.map(Aspect.parse),
+              aspects: flatten(aspects)->Array.filterMap(aspect),
               isTokenBased: false, // NOTE: fix this
               note: None, // NOTE: fix this
               source: Some((Parser.Filepath.make(filepath), index)),
@@ -66,7 +68,7 @@ let parse: Parser.SExpression.t => option<t<agdaOffset>> = x => {
         int_of_string_opt(end')->Option.map(end => {
           start: start - 1,
           end: end - 1,
-          aspects: flatten(aspects)->Array.map(Aspect.parse),
+          aspects: flatten(aspects)->Array.filterMap(aspect),
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
@@ -77,7 +79,7 @@ let parse: Parser.SExpression.t => option<t<agdaOffset>> = x => {
         int_of_string_opt(end')->Option.map(end => {
           start: start - 1,
           end: end - 1,
-          aspects: flatten(aspects)->Array.map(Aspect.parse),
+          aspects: flatten(aspects)->Array.filterMap(aspect),
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
@@ -87,6 +89,10 @@ let parse: Parser.SExpression.t => option<t<agdaOffset>> = x => {
     }
   }
 }
+
+// Parse token from SExpression; unknown aspect names become `Operator`
+let parse: Parser.SExpression.t => option<t<agdaOffset>> = x =>
+  parseWith(~aspect=x => Some(Aspect.parse(x)), x)
 
 // Parse direct highlighting tokens from SExpression array
 let parseDirectHighlightings: array<Parser.SExpression.t> => array<t<agdaOffset>> = tokens =>
