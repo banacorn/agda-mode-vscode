@@ -14,7 +14,7 @@ let run = normalization => {
         Request.ShowGoals(normalization),
       )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
 
     let filepath = Path.asset(filename)
     
@@ -33,7 +33,7 @@ let run = normalization => {
 
       Assert.deepStrictEqual(
         filteredResponses,
-        [DisplayInfo(AllGoalsWarnings("*All Goals, Errors*", expectedAllGoalsWarningsBody))],
+        [DisplayInfo(AllGoalsWarnings("*All Goals, Errors*", expectedAllGoalsWarningsBody), [])],
       )
     | None => Assert.fail("No Agda version found")
     }

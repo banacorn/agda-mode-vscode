@@ -139,19 +139,19 @@ module ALSResponse = {
         Payload(
           DisplayInfo.decode->map(info =>
             switch info {
-            | Generic(header, body) => ResponseNonLast(DisplayInfo(Generic(header, body)))
+            | Generic(header, body) => ResponseNonLast(DisplayInfo(Generic(header, body), []))
             | AllGoalsWarnings(header, goals, metas, warnings, errors) =>
               ResponseNonLast(
-                Response.DisplayInfo(AllGoalsWarningsALS(header, goals, metas, warnings, errors)),
+                Response.DisplayInfo(AllGoalsWarningsALS(header, goals, metas, warnings, errors), []),
               )
-            | CurrentGoal(item) => ResponseNonLast(Response.DisplayInfo(CurrentGoalALS(item)))
-            | InferredType(item) => ResponseNonLast(Response.DisplayInfo(InferredTypeALS(item)))
+            | CurrentGoal(item) => ResponseNonLast(Response.DisplayInfo(CurrentGoalALS(item), []))
+            | InferredType(item) => ResponseNonLast(Response.DisplayInfo(InferredTypeALS(item), []))
             | CompilationOk(warnings, errors) =>
-              ResponseNonLast(Response.DisplayInfo(CompilationOkALS(warnings, errors)))
-            | Auto(body) => ResponseNonLast(Response.DisplayInfo(Auto(body)))
-            | Error'(body) => ResponseNonLast(Response.DisplayInfo(Error(body)))
-            | Time(body) => ResponseNonLast(Response.DisplayInfo(Time(body)))
-            | NormalForm(body) => ResponseNonLast(Response.DisplayInfo(NormalForm(body)))
+              ResponseNonLast(Response.DisplayInfo(CompilationOkALS(warnings, errors), []))
+            | Auto(body) => ResponseNonLast(Response.DisplayInfo(Auto(body), []))
+            | Error'(body) => ResponseNonLast(Response.DisplayInfo(Error(body), []))
+            | Time(body) => ResponseNonLast(Response.DisplayInfo(Time(body), []))
+            | NormalForm(body) => ResponseNonLast(Response.DisplayInfo(NormalForm(body), []))
             | Unknown(tag) => ResponseIgnored(tag)
             }
           ),

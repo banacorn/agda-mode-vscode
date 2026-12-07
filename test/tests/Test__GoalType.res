@@ -21,8 +21,8 @@ let run = normalization => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
-    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(CurrentGoal("ℕ"))])
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(CurrentGoal("ℕ"), [])])
   })
 
   Async.it("should work", async () => {

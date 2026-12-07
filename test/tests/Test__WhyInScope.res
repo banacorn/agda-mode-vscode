@@ -21,7 +21,7 @@ describe("agda-mode.why-in-scope", () => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     let dependencyFilepath = Path.asset("Lib.agda")
     
     switch ctx.state.agdaVersion {
@@ -42,6 +42,7 @@ describe("agda-mode.why-in-scope", () => {
               "Lib.true is in scope as\n  * a constructor Lib.Bool.true brought into scope by\n    - its definition at " ++
               dependencyFilepath ++ positionFormat,
             ),
+            [],
           ),
         ],
       )
@@ -56,7 +57,7 @@ describe("agda-mode.why-in-scope", () => {
         Request.WhyInScopeGlobal("Lib.true"),
       )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     let dependencyFilepath = Path.asset("Lib.agda")
     
     switch ctx.state.agdaVersion {
@@ -77,6 +78,7 @@ describe("agda-mode.why-in-scope", () => {
               "Lib.true is in scope as\n  * a constructor Lib.Bool.true brought into scope by\n    - its definition at " ++
               dependencyFilepath ++ positionFormat,
             ),
+            [],
           ),
         ],
       )
