@@ -96,54 +96,59 @@ let toString = x =>
   | Operator => "Operator"
   }
 
-let parse = x =>
+// `None` for a name agda-mode does not know
+let parseKnown = x =>
   switch x {
-  | "hole" => Hole
-  | "comment" => Comment
-  | "keyword" => Keyword
-  | "string" => String
-  | "number" => Number
-  | "symbol" => Symbol
-  | "primitivetype" => PrimitiveType
-  | "pragma" => Pragma
-  | "background" => Background
-  | "markup" => Markup
+  | "hole" => Some(Hole)
+  | "comment" => Some(Comment)
+  | "keyword" => Some(Keyword)
+  | "string" => Some(String)
+  | "number" => Some(Number)
+  | "symbol" => Some(Symbol)
+  | "primitivetype" => Some(PrimitiveType)
+  | "pragma" => Some(Pragma)
+  | "background" => Some(Background)
+  | "markup" => Some(Markup)
 
-  | "error" => Error
-  | "errorwarning" => ErrorWarning
-  | "dottedpattern" => DottedPattern
-  | "unsolvedmeta" => UnsolvedMeta
-  | "unsolvedconstraint" => UnsolvedConstraint
-  | "terminationproblem" => TerminationProblem
-  | "positivityproblem" => PositivityProblem
-  | "deadcode" => Deadcode
-  | "shadowingintelescope" => ShadowingInTelescope
-  | "coverageproblem" => CoverageProblem
-  | "incompletepattern" => IncompletePattern
-  | "typechecks" => TypeChecks
-  | "missingdefinition" => MissingDefinition
-  | "instanceproblem" => InstanceProblem
-  | "cosmeticproblem" => CosmeticProblem
-  | "catchallclause" => CatchallClause
-  | "confluenceproblem" => ConfluenceProblem
+  | "error" => Some(Error)
+  | "errorwarning" => Some(ErrorWarning)
+  | "dottedpattern" => Some(DottedPattern)
+  | "unsolvedmeta" => Some(UnsolvedMeta)
+  | "unsolvedconstraint" => Some(UnsolvedConstraint)
+  | "terminationproblem" => Some(TerminationProblem)
+  | "positivityproblem" => Some(PositivityProblem)
+  | "deadcode" => Some(Deadcode)
+  | "shadowingintelescope" => Some(ShadowingInTelescope)
+  | "coverageproblem" => Some(CoverageProblem)
+  | "incompletepattern" => Some(IncompletePattern)
+  | "typechecks" => Some(TypeChecks)
+  | "missingdefinition" => Some(MissingDefinition)
+  | "instanceproblem" => Some(InstanceProblem)
+  | "cosmeticproblem" => Some(CosmeticProblem)
+  | "catchallclause" => Some(CatchallClause)
+  | "confluenceproblem" => Some(ConfluenceProblem)
 
-  | "bound" => Bound
-  | "generalizable" => Generalizable
-  | "inductiveconstructor" => ConstructorInductive
-  | "coinductiveconstructor" => ConstructorCoInductive
-  | "datatype" => Datatype
-  | "field" => Field
-  | "function" => Function
-  | "module" => Module
-  | "postulate" => Postulate
-  | "primitive" => Primitive
-  | "record" => Record
-  | "argument" => Argument
-  | "macro" => Macro
+  | "bound" => Some(Bound)
+  | "generalizable" => Some(Generalizable)
+  | "inductiveconstructor" => Some(ConstructorInductive)
+  | "coinductiveconstructor" => Some(ConstructorCoInductive)
+  | "datatype" => Some(Datatype)
+  | "field" => Some(Field)
+  | "function" => Some(Function)
+  | "module" => Some(Module)
+  | "postulate" => Some(Postulate)
+  | "primitive" => Some(Primitive)
+  | "record" => Some(Record)
+  | "argument" => Some(Argument)
+  | "macro" => Some(Macro)
 
-  | "operator" => Operator
-  | _others => Operator
+  | "operator" => Some(Operator)
+  | _others => None
   }
+
+// unknown names fall back to `Operator`
+let parse = x => parseKnown(x)->Option.getOr(Operator)
+
 
 // Agda's own name for an aspect, the inverse of `parse`
 let toAgdaName = x =>
