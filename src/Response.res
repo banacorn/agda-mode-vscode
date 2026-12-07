@@ -296,7 +296,16 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
         }
       | _ =>
         switch DisplayInfo.parse(xs->Array.sliceToEnd(~start=1)) {
-        | Some(info) => Ok(DisplayInfo(info, []))
+        | Some(info) =>
+          // Agda 2.9+ appends highlighting annotations after the append flag.
+          // `Token.parse` subtracts 1 from file offsets, which are 1-based;
+          // these offsets are 0-based, so add the 1 back.
+          let annotations =
+            xs
+            ->Array.sliceToEnd(~start=4)
+            ->Array.filterMap(Token.parse)
+            ->Array.map(token => {...token, start: token.start + 1, end: token.end + 1})
+          Ok(DisplayInfo(info, annotations))
         | None => err(12)
         }
       }
