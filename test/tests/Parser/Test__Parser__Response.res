@@ -81,6 +81,69 @@ describe("when parsing a response containing an escaped string value", () => {
   )
 })
 
+describe("when parsing an agda2-info-action response", () => {
+  // Agda 2.9+ appends highlighting annotations to `agda2-info-action`, after
+  // the append flag. Their offsets are 0-based code points into the text.
+  // These wires are what Agda 2.9.0 sends for `Q.agda`, captured verbatim via
+  // `agda --interaction` (only the file path is shortened).
+  it("should parse the annotations of agda2-info-action", () => {
+    let inferredType = "(agda2-info-action \"*Inferred Type*\" \"N\" nil '(0 1 (function) nil nil (\"/a/Q.agda\" . 22)))"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(inferredType)),
+      Ok(
+        Response.DisplayInfo(
+          InferredType("N"),
+          [
+            {
+              start: 0,
+              end: 1,
+              aspects: [Highlighting__AgdaAspect.Function],
+              isTokenBased: false,
+              note: None,
+              source: Some((Parser.Filepath.make("/a/Q.agda"), 22)),
+            },
+          ],
+        ),
+      ),
+    )
+
+    let allGoals = "(agda2-info-action \"*All Goals*\" \"?0 : N\" nil '(0 1 (symbol) t) '(5 6 (function) nil nil (\"/a/Q.agda\" . 22)))"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(allGoals)),
+      Ok(
+        Response.DisplayInfo(
+          AllGoalsWarnings("*All Goals*", "?0 : N"),
+          [
+            {
+              start: 0,
+              end: 1,
+              aspects: [Highlighting__AgdaAspect.Symbol],
+              isTokenBased: false,
+              note: None,
+              source: None,
+            },
+            {
+              start: 5,
+              end: 6,
+              aspects: [Highlighting__AgdaAspect.Function],
+              isTokenBased: false,
+              note: None,
+              source: Some((Parser.Filepath.make("/a/Q.agda"), 22)),
+            },
+          ],
+        ),
+      ),
+    )
+
+    // Agda 2.8 sends no annotations
+    let withoutAnnotations = "(agda2-info-action \"*Inferred Type*\" \"N → N\" nil)"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(withoutAnnotations)),
+      Ok(Response.DisplayInfo(InferredType("N → N"), [])),
+    )
+  })
+})
+
 describe("when parsing an agda2-status-action response", () => {
   // `Status(checked, displayImplicit, displayIrrelevant)`
   let check = (flags, expected) =>
