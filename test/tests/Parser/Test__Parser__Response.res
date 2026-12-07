@@ -142,6 +142,29 @@ describe("when parsing an agda2-info-action response", () => {
       Ok(Response.DisplayInfo(InferredType("N → N"), [])),
     )
   })
+
+  // Agda 2.9 annotates warning names with a `url` aspect, which agda-mode does not know
+  it("should drop unknown aspect names from agda2-info-action annotations", () => {
+    let warning = "(agda2-info-action \"*All Goals*\" \"-W[no]UnreachableClauses\" nil '(6 24 (url \"https://agda.readthedocs.io/\") t))"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(warning)),
+      Ok(
+        Response.DisplayInfo(
+          AllGoalsWarnings("*All Goals*", "-W[no]UnreachableClauses"),
+          [
+            {
+              start: 6,
+              end: 24,
+              aspects: [],
+              isTokenBased: false,
+              note: None,
+              source: None,
+            },
+          ],
+        ),
+      ),
+    )
+  })
 })
 
 describe("when parsing an agda2-status-action response", () => {
