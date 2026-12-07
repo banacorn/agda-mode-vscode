@@ -145,6 +145,55 @@ let parse = x =>
   | _others => Operator
   }
 
+// Agda's own name for an aspect, the inverse of `parse`
+let toAgdaName = x =>
+  switch x {
+  | Hole => "hole"
+  | Comment => "comment"
+  | Keyword => "keyword"
+  | String => "string"
+  | Number => "number"
+  | Symbol => "symbol"
+  | PrimitiveType => "primitivetype"
+  | Pragma => "pragma"
+  | Background => "background"
+  | Markup => "markup"
+
+  | Error => "error"
+  | ErrorWarning => "errorwarning"
+  | DottedPattern => "dottedpattern"
+  | UnsolvedMeta => "unsolvedmeta"
+  | UnsolvedConstraint => "unsolvedconstraint"
+  | TerminationProblem => "terminationproblem"
+  | PositivityProblem => "positivityproblem"
+  | Deadcode => "deadcode"
+  | ShadowingInTelescope => "shadowingintelescope"
+  | CoverageProblem => "coverageproblem"
+  | IncompletePattern => "incompletepattern"
+  | TypeChecks => "typechecks"
+  | MissingDefinition => "missingdefinition"
+  | InstanceProblem => "instanceproblem"
+  | CosmeticProblem => "cosmeticproblem"
+  | CatchallClause => "catchallclause"
+  | ConfluenceProblem => "confluenceproblem"
+
+  | Bound => "bound"
+  | Generalizable => "generalizable"
+  | ConstructorInductive => "inductiveconstructor"
+  | ConstructorCoInductive => "coinductiveconstructor"
+  | Datatype => "datatype"
+  | Field => "field"
+  | Function => "function"
+  | Module => "module"
+  | Postulate => "postulate"
+  | Primitive => "primitive"
+  | Record => "record"
+  | Argument => "argument"
+  | Macro => "macro"
+
+  | Operator => "operator"
+  }
+
 let toTokenTypeAndModifiersAndDecoration: t => (
   (
     option<Highlighting__SemanticToken.TokenType.t>,
