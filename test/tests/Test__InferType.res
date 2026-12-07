@@ -39,6 +39,41 @@ let run = normalization => {
   })
 }
 
+describe("agda-mode.infer-type panel", () => {
+  let filename = "InferType.agda"
+  let fileContent = ref("")
+  Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
+  Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
+
+  // Agda 2.9+ annotates the inferred type; Agda 2.9.0 tags this `ℕ` as `function`
+  Async.it("should color the inferred type on Agda 2.9", async () => {
+    let ctx = await AgdaMode.makeAndLoad(filename)
+    await AgdaMode.execute(
+      ctx,
+      InferType(Simplified),
+      ~cursor=VSCode.Position.make(7, 11),
+      ~payload="x",
+    )
+    let body = ctx.state.panelCache.display->Option.map(((_header, body)) => body)
+    await ctx->AgdaMode.quit
+
+    if await AgdaMode.versionGTE("agda", "2.9.0") {
+      Assert.deepStrictEqual(
+        body,
+        Some([
+          Item.Unlabeled(
+            RichText.RichText([RichText.Inline.Text("ℕ", ["agda-aspect-function"])]),
+            None,
+            None,
+          ),
+        ]),
+      )
+    } else {
+      Assert.deepStrictEqual(body, Some([Item.plainText("ℕ")]))
+    }
+  })
+})
+
 describe("agda-mode.infer-type", () => {
   describe("Simplified", () => {
     run(Simplified)
