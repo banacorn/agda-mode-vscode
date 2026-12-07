@@ -13,7 +13,7 @@ let run = normalization => {
     | None => []
     }
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
 
     Assert.deepStrictEqual(
       filteredResponses,
@@ -32,7 +32,7 @@ let run = normalization => {
     | None => []
     }
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
 
     Assert.deepStrictEqual(
       filteredResponses,

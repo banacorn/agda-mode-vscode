@@ -24,12 +24,13 @@ let run = normalization => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     Assert.deepStrictEqual(
       filteredResponses,
       [
         DisplayInfo(
           HelperFunction("helper : ∀ {m} {t : T m} → T (test m t .fst) → Σ ℕ T\n"),
+          [],
         ),
       ],
     )

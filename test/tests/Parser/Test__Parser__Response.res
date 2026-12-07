@@ -51,6 +51,7 @@ describe("when parsing a response containing an escaped string value", () => {
           GoalType(
             "Goal: \"a\\nb\" ≡ \"a\\nb\"\n————————————————————————————————————————————————————————————",
           ),
+          [],
         ),
       )
       Assert.deepStrictEqual(actual, expected)

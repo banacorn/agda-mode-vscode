@@ -22,8 +22,8 @@ let run = normalization => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
-    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S Z"))])
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S Z"), [])])
   })
 
   Async.it("should be responded with correct responses (global)", async () => {
@@ -33,8 +33,8 @@ let run = normalization => {
         Request.ComputeNormalFormGlobal(normalization, "Z + S Z"),
       )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
-    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S Z"))])
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+    Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S Z"), [])])
   })
 }
 

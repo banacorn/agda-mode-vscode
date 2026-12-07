@@ -15,7 +15,7 @@ let eolOf = document =>
 
 open Response
 module DisplayInfo = {
-  let handle = async (state, x) =>
+  let handle = async (state, x, _annotations: array<Token.t<Token.agdaOffset>>) =>
     switch x {
     | Response.DisplayInfo.Generic(header, body) =>
       await State__View.Panel.display(state, Plain(header), body)
@@ -344,7 +344,7 @@ let rec handle = async (
     // } else {
     //   await State__View.Panel.display(state, Success(string_of_int(size) ++ " goals solved"), [])
     // }
-    | DisplayInfo(info) => await DisplayInfo.handle(state, info)
+    | DisplayInfo(info, annotations) => await DisplayInfo.handle(state, info, annotations)
     | RunningInfo(1, message) =>
       await State__View.Panel.displayInAppendMode(
         state,

@@ -22,13 +22,14 @@ let run = normalization => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     let delimiter = await AgdaMode.contextDelimiter()
     Assert.deepStrictEqual(
       filteredResponses,
       [
         DisplayInfo(
           GoalType("Goal: ℕ\nElaborates to: x\n" ++ delimiter ++ "\nb : Bool\ny : ℕ\nx : ℕ"),
+          [],
         ),
       ],
     )

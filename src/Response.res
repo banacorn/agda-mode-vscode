@@ -141,7 +141,9 @@ type t =
   | SolveAll(array<(index, string)>)
   // agda2-info-action
   // agda2-info-action-and-copy
-  | DisplayInfo(DisplayInfo.t)
+  // the annotations Agda 2.9+ appends to agda2-info-action:
+  // 0-based code-point offsets into the displayed text
+  | DisplayInfo(DisplayInfo.t, array<Token.t<Token.agdaOffset>>)
   | ClearRunningInfo
   // agda2-verbose
   | RunningInfo(int, string)
@@ -179,7 +181,7 @@ let toString = x =>
     "MakeCase ExtendedLambda " ++ payload->Util.Pretty.array(x => x)
   | SolveAll(solutions) =>
     "SolveAll " ++ solutions->Util.Pretty.array(((i, s)) => string_of_int(i) ++ (" " ++ s))
-  | DisplayInfo(info) => "DisplayInfo " ++ DisplayInfo.toString(info)
+  | DisplayInfo(info, _annotations) => "DisplayInfo " ++ DisplayInfo.toString(info)
   | ClearRunningInfo => "ClearRunningInfo"
   | RunningInfo(int, string) => "RunningInfo " ++ (string_of_int(int) ++ (" " ++ string))
   | ClearHighlighting => "ClearHighlighting"
@@ -294,7 +296,7 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
         }
       | _ =>
         switch DisplayInfo.parse(xs->Array.sliceToEnd(~start=1)) {
-        | Some(info) => Ok(DisplayInfo(info))
+        | Some(info) => Ok(DisplayInfo(info, []))
         | None => err(12)
         }
       }

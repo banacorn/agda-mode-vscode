@@ -18,10 +18,10 @@ let run = normalization => {
       )
     await ctx->AgdaMode.quit
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     Assert.deepStrictEqual(
       filteredResponses,
-      [DisplayInfo(Constraints(Some("_21 := (_ : _11) ? : ℕ (blocked on _11)")))],
+      [DisplayInfo(Constraints(Some("_21 := (_ : _11) ? : ℕ (blocked on _11)")), [])],
     )
   })
 }

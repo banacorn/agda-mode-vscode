@@ -13,8 +13,8 @@ let run = normalization => {
       Request.SearchAbout(normalization, "ℕ"),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
-    Assert.deepStrictEqual(filteredResponses, [Response.DisplayInfo(SearchAbout("Definitions about ℕ\n  _+_     : ℕ → ℕ → ℕ\n  isZero  : ℕ → Bool\n  suc     : ℕ → ℕ\n  testNat : ℕ\n  zero    : ℕ"))])
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+    Assert.deepStrictEqual(filteredResponses, [Response.DisplayInfo(SearchAbout("Definitions about ℕ\n  _+_     : ℕ → ℕ → ℕ\n  isZero  : ℕ → Bool\n  suc     : ℕ → ℕ\n  testNat : ℕ\n  zero    : ℕ"), [])])
   })
 
 
@@ -24,7 +24,7 @@ let run = normalization => {
       Request.SearchAbout(normalization, ""),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     Assert.deepStrictEqual(filteredResponses, [])
     await ctx->AgdaMode.quit
   })
@@ -35,8 +35,8 @@ let run = normalization => {
       Request.SearchAbout(normalization, "NonExistentIdentifier"),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
-    Assert.deepStrictEqual(filteredResponses, [Response.DisplayInfo(SearchAbout("Definitions about NonExistentIdentifier"))])
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+    Assert.deepStrictEqual(filteredResponses, [Response.DisplayInfo(SearchAbout("Definitions about NonExistentIdentifier"), [])])
     await ctx->AgdaMode.quit
   })
 }

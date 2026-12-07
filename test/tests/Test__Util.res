@@ -731,6 +731,15 @@ let filteredResponse = response =>
   | _ => true
   }
 
+// Agda 2.9+ appends highlighting annotations to `agda2-info-action`; older
+// versions do not. Tests that compare whole responses drop them, so the same
+// expectation holds on every supported Agda version.
+let withoutAnnotations = response =>
+  switch response {
+  | Response.DisplayInfo(info, _annotations) => Response.DisplayInfo(info, [])
+  | other => other
+  }
+
 // for mocking an Agda or Language Server executable with version and path
 module Candidate = {
   module Agda = {

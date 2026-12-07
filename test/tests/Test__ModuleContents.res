@@ -22,7 +22,7 @@ let run = normalization => {
       ),
     )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     Assert.deepStrictEqual(
       filteredResponses,
       [
@@ -30,6 +30,7 @@ let run = normalization => {
           ModuleContents(
             "Modules\n  Bool\n  ℕ\nNames\n  Bool  : Set\n  false : Lib.Bool\n  if_then_else_\n        : {A : Set} → Lib.Bool → A → A → A\n  suc   : Lib.ℕ → Lib.ℕ\n  true  : Lib.Bool\n  zero  : Lib.ℕ\n  ℕ     : Set",
           ),
+          [],
         ),
       ],
     )
@@ -42,7 +43,7 @@ let run = normalization => {
         Request.ModuleContentsGlobal(normalization, "Lib"),
       )
 
-    let filteredResponses = responses->Array.filter(filteredResponse)
+    let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
     Assert.deepStrictEqual(
       filteredResponses,
       [
@@ -50,6 +51,7 @@ let run = normalization => {
           ModuleContents(
             "Modules\n  Bool\n  ℕ\nNames\n  Bool  : Set\n  false : Lib.Bool\n  if_then_else_\n        : {A : Set} → Lib.Bool → A → A → A\n  suc   : Lib.ℕ → Lib.ℕ\n  true  : Lib.Bool\n  zero  : Lib.ℕ\n  ℕ     : Set",
           ),
+          [],
         ),
       ],
     )
