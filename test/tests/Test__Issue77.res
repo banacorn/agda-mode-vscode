@@ -6,10 +6,9 @@ open Test__Util
 // (see Highlighting__AgdaStaleNameWorkaround).
 //
 // These fixtures run real Agda, so that a change in what Agda sends fails a test.
-// Tests marked as SENTINEL are the ones that fail once Agda stops sending stale names:
-// today a stale copy turns a real bound variable into a Field or a Constructor, and it is dropped;
-// after an upstream fix the variable comes back as a "variable" token.
-// When a SENTINEL fails, revisit the workaround: it is not a regression.
+// Tests marked as SENTINEL cover the stale names: before Agda 2.9.0, a stale copy turns a real
+// bound variable into a Field or a Constructor, and it is dropped. Agda 2.9.0 fixed the bug
+// (agda/agda#8858), so there the variable comes back as a "variable" token.
 //
 // Every case runs twice, on copies of the fixtures written to disk with LF and with CRLF line
 // breaks, and expects the same filled text and tokens.
@@ -298,6 +297,8 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
         })
 
         Async.it("Give: SENTINEL, an ambiguous constructor applied to bound variables", async () => {
+          // Agda 2.9.0 fixed the stale names (agda/agda#8858)
+          let fixed = await AgdaMode.versionGTE("agda", "2.9.0")
           let actual = await fill(
             "Issue77Constructors.agda",
             Give,
@@ -308,8 +309,13 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
             actual,
             (
               ["vars x y = con x y"],
-              // the "x" after "con" (35:15-16) is absorbed by a stale copy of "con" and dropped
-              ["(35:0-4) function [agda]", "(35:5-6) variable [agda]", "(35:7-8) variable [agda]", "(35:17-18) variable [agda]"],
+              // before Agda 2.9.0, the "x" after "con" (35:15-16) is absorbed by a stale copy of
+              // "con" and dropped
+              if fixed {
+                ["(35:0-4) function [agda]", "(35:5-6) variable [agda]", "(35:7-8) variable [agda]", "(35:15-16) variable [agda]", "(35:17-18) variable [agda]"]
+              } else {
+                ["(35:0-4) function [agda]", "(35:5-6) variable [agda]", "(35:7-8) variable [agda]", "(35:17-18) variable [agda]"]
+              },
             ),
           )
         })
@@ -344,6 +350,8 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
         })
 
         Async.it("Give: SENTINEL, an ambiguous coinductive constructor applied to a bound variable", async () => {
+          // Agda 2.9.0 fixed the stale names (agda/agda#8858)
+          let fixed = await AgdaMode.versionGTE("agda", "2.9.0")
           let actual = await fill(
             "Issue77Coinductive.agda",
             Give,
@@ -354,8 +362,13 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
             actual,
             (
               ["f s = cons s"],
-              // the "s" after "cons" (15:11-12) is absorbed by a stale copy of "cons" and dropped
-              ["(15:0-1) function [agda]", "(15:2-3) variable [agda]"],
+              // before Agda 2.9.0, the "s" after "cons" (15:11-12) is absorbed by a stale copy of
+              // "cons" and dropped
+              if fixed {
+                ["(15:0-1) function [agda]", "(15:2-3) variable [agda]", "(15:11-12) variable [agda]"]
+              } else {
+                ["(15:0-1) function [agda]", "(15:2-3) variable [agda]"]
+              },
             ),
           )
         })
@@ -391,6 +404,8 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
 
       describe("projections", () => {
         Async.it("Give: SENTINEL, an ambiguous prefix projection applied to a bound variable", async () => {
+          // Agda 2.9.0 fixed the stale names (agda/agda#8858)
+          let fixed = await AgdaMode.versionGTE("agda", "2.9.0")
           let actual = await fill(
             "Issue77Projections.agda",
             Give,
@@ -401,8 +416,13 @@ describe("Issue #77: highlighting after Give or Refine, through the stale-name w
             actual,
             (
               ["prefix r = foo r"],
-              // the "r" after "foo" (14:15-16) is absorbed by a stale copy of "foo" and dropped
-              ["(14:0-6) function [agda]", "(14:7-8) variable [agda]"],
+              // before Agda 2.9.0, the "r" after "foo" (14:15-16) is absorbed by a stale copy of
+              // "foo" and dropped
+              if fixed {
+                ["(14:0-6) function [agda]", "(14:7-8) variable [agda]", "(14:15-16) variable [agda]"]
+              } else {
+                ["(14:0-6) function [agda]", "(14:7-8) variable [agda]"]
+              },
             ),
           )
         })

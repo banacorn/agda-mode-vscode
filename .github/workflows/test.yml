@@ -46,7 +46,7 @@ jobs:
           - agda: "Agda-2.8.0"
             agda-version: "Agda-2.8.0"
             stack-config: ".github/stack/stack-Agda-2.8.0.yaml"
-          # Unreleased: the commit is pinned in the stack config
+          # the released Agda 2.9.0 from Hackage, see the stack config
           - agda: "Agda-2.9.0"
             agda-version: "Agda"
             stack-config: ".github/stack/stack-Agda-2.9.0.yaml"
