@@ -64,7 +64,7 @@ module WebviewPanel: {
       let defaultSrc = "default-src 'none'; " // Deny all by default
       let (scriptSrc, styleSrc, fontSrc) = (
         `script-src 'nonce-${nonce}'; `,
-        `style-src ${cspSourceUri}; `,
+        `style-src ${cspSourceUri} 'nonce-${nonce}'; `,
         `font-src ${cspSourceUri}; `,
       )
       defaultSrc ++ fontSrc ++ scriptSrc ++ styleSrc

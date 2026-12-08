@@ -24,6 +24,19 @@ let make = (
   let (inputMethodState, runInputMethodAction) = React.useReducer(Keyboard.reducer, None)
 
   let setFontSize = %raw(` function (n) { document.documentElement.style.setProperty("--agdaMode-buffer-font-size", n + "px"); } `)
+  // puts the CSS for the `agda-aspect-*` classes in one <style> element, created
+  // once with the page's nonce, which the webview's CSP requires of inline styles
+  let setTokenStyles: string => unit = %raw(` function (css) {
+    let style = document.getElementById("agda-token-styles");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "agda-token-styles";
+      const script = document.querySelector("script[nonce]");
+      if (script) { style.setAttribute("nonce", script.nonce || script.getAttribute("nonce")); }
+      document.head.appendChild(style);
+    }
+    style.textContent = css;
+  } `)
 
   // emit event Initialized on mount
   React.useEffect1(() => {
@@ -101,7 +114,7 @@ let make = (
     | ConfigurationChange(n) =>
       onSubmit(None)
       setFontSize(n)
-    | SetTokenStyles(_) => ()
+    | SetTokenStyles(css) => setTokenStyles(css)
     }
   )
 
