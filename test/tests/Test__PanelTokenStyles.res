@@ -47,6 +47,11 @@ describe("panel token styles follow the theme", () => {
       originalTheme.contents,
       None,
     )
+    await workbench()->VSCode.WorkspaceConfiguration.updateGlobalSettings(
+      "preferredHighContrastColorTheme",
+      None,
+      None,
+    )
     await configurationForLanguage(
       "editor",
       {languageId: "agda"},
@@ -74,6 +79,22 @@ describe("panel token styles follow the theme", () => {
       None,
     )
     let expected = Some(Some(".agda-aspect-function { color: #795E26; }"))
+    await waitFor(() => functionLine(getCtx()), expected)
+    Assert.deepStrictEqual(functionLine(getCtx()), expected)
+  })
+
+  Async.it("should color functions as a chosen high-contrast theme does", async () => {
+    await workbench()->VSCode.WorkspaceConfiguration.updateGlobalSettings(
+      "preferredHighContrastColorTheme",
+      "Light+",
+      None,
+    )
+    await workbench()->VSCode.WorkspaceConfiguration.updateGlobalSettings(
+      "colorTheme",
+      "Default High Contrast",
+      None,
+    )
+    let expected = Some(Some(".agda-aspect-function { color: #DCDCAA; }"))
     await waitFor(() => functionLine(getCtx()), expected)
     Assert.deepStrictEqual(functionLine(getCtx()), expected)
   })
