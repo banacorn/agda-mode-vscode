@@ -244,6 +244,8 @@ let initialize = (
   )
   // Set panel's font size by configuration
   state->State__View.Panel.setFontSize(Config.Buffer.getFontSize())->ignore
+  // Color the panel's Agda names with the active theme
+  State__TokenStyles.refresh(Some(state))->Promise.done
   // remove it from the Registry on request
   // state.onRemoveFromRegistry
   // ->Chan.once
@@ -383,6 +385,17 @@ let activateWithoutContext = (
       }
     }
   })->subscribe
+
+  // recolor the panel's Agda names when the theme or the color settings change
+  VSCode.Window.onDidChangeActiveColorTheme(_ =>
+    State__TokenStyles.refresh(None)->Promise.done
+  )->subscribe
+  VSCode.Workspace.onDidChangeConfiguration(event =>
+    if State__TokenStyles.affectsTokenStyles(event) {
+      State__TokenStyles.refresh(None)->Promise.done
+    }
+  )->subscribe
+  VSCode.Extensions.onDidChange(() => State__TokenStyles.refresh(None)->Promise.done)->subscribe
 
   // on close editor
   ExtensionEvents.onCloseDocument(document => {
