@@ -18,6 +18,8 @@ module type Panel = {
   let interruptPrompt: State.t => promise<unit>
   // Style
   let setFontSize: (State.t, string) => promise<unit>
+  // CSS for the `agda-aspect-*` classes
+  let setTokenStyles: (State.t, string) => promise<unit>
 }
 
 module Panel: Panel = {
@@ -60,6 +62,7 @@ module Panel: Panel = {
   let updatePromptIM = (state, content) => sendEvent(state, PromptIMUpdate(content))
 
   let setFontSize = (state, fontSize) => sendEvent(state, ConfigurationChange(fontSize))
+  let setTokenStyles = (state, css) => sendEvent(state, SetTokenStyles(css))
 
   // Header + Prompt
   let prompt = (
