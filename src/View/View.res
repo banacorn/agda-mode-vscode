@@ -131,6 +131,7 @@ module EventToView = {
     | PromptIMUpdate(string)
     | InputMethod(InputMethod.t)
     | ConfigurationChange(string)
+    | SetTokenStyles(string) // CSS for the `agda-aspect-*` classes
 
   let toString = x =>
     switch x {
@@ -141,6 +142,7 @@ module EventToView = {
     | PromptIMUpdate(s) => "PromptIMUpdate " ++ s
     | InputMethod(_) => "InputMethod"
     | ConfigurationChange(_) => "ConfigurationChange"
+    | SetTokenStyles(_) => "SetTokenStyles"
     }
 
   let decode = {
@@ -160,6 +162,7 @@ module EventToView = {
       | "PromptIMUpdate" => Payload(string->map(text => PromptIMUpdate(text)))
       | "InputMethod" => Payload(InputMethod.decode->map(payload => InputMethod(payload)))
       | "ConfigurationChange" => Payload(string->map(text => ConfigurationChange(text)))
+      | "SetTokenStyles" => Payload(string->map(css => SetTokenStyles(css)))
       | tag => raise(DecodeError("[EventToView] Unknown constructor: " ++ tag))
       }
     })
@@ -178,6 +181,7 @@ module EventToView = {
       | PromptIMUpdate(text) => Payload("PromptIMUpdate", string(text))
       | InputMethod(payload) => Payload("InputMethod", InputMethod.encode(payload))
       | ConfigurationChange(text) => Payload("ConfigurationChange", string(text))
+      | SetTokenStyles(css) => Payload("SetTokenStyles", string(css))
       }
     , ...)
   }

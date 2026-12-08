@@ -3,17 +3,21 @@ module ViewCache = {
   type t = {
     mutable display: option<(View.Header.t, View.Body.t)>,
     mutable prompt: option<(View.Header.t, View.Prompt.t, View.Response.t => promise<unit>)>,
+    // CSS for the `agda-aspect-*` classes
+    mutable tokenStyles: option<string>,
   }
 
   let make = () => {
     display: None,
     prompt: None,
+    tokenStyles: None,
   }
 
   let cacheEvent = (self, event: View.EventToView.t) =>
     switch event {
-    // cache the event only when it's a "Display"
+    // cache the event only when it's a "Display" or "SetTokenStyles"
     | Display(header, body) => self.display = Some((header, body))
+    | SetTokenStyles(css) => self.tokenStyles = Some(css)
     | _ => ()
     }
 
@@ -24,8 +28,11 @@ module ViewCache = {
 
   let clearPrompt = self => self.prompt = None
 
-  // if there's no Prompt, then restore Display instead
-  let restore = (self, view) =>
+  // restore the token styles, then the Prompt, or the Display if there's no Prompt
+  let restore = (self, view) => {
+    self.tokenStyles->Option.forEach(css =>
+      view->WebviewPanel.sendEvent(SetTokenStyles(css))->ignore
+    )
     switch self.prompt {
     | Some((header, prompt, callback)) =>
       view->WebviewPanel.sendRequest(Prompt(header, prompt), callback)->ignore
@@ -34,6 +41,7 @@ module ViewCache = {
         view->WebviewPanel.sendEvent(Display(header, body))->ignore
       )
     }
+  }
 }
 
 type channels = {

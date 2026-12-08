@@ -101,6 +101,7 @@ let make = (
     | ConfigurationChange(n) =>
       onSubmit(None)
       setFontSize(n)
+    | SetTokenStyles(_) => ()
     }
   )
 
