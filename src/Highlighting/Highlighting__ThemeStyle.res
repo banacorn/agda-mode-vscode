@@ -3,6 +3,10 @@
 //
 // NOTE: no `vscode` imports here, the theme files are read through `read`.
 
+module ColorThemeData = Highlighting__ThemeResolver
+module Aspect = Highlighting__AgdaAspect
+module SemanticToken = Highlighting__SemanticToken
+
 type theme = {
   // URI string of the theme's JSON file
   location: string,
@@ -12,11 +16,131 @@ type theme = {
   uiTheme: string,
 }
 
+// every aspect, in the order the CSS lists them
+let aspects: array<Aspect.t> = [
+  Hole,
+  Comment,
+  Keyword,
+  String,
+  Number,
+  Symbol,
+  PrimitiveType,
+  Pragma,
+  Background,
+  Markup,
+  Error,
+  ErrorWarning,
+  DottedPattern,
+  UnsolvedMeta,
+  UnsolvedConstraint,
+  TerminationProblem,
+  PositivityProblem,
+  Deadcode,
+  ShadowingInTelescope,
+  CoverageProblem,
+  IncompletePattern,
+  TypeChecks,
+  MissingDefinition,
+  InstanceProblem,
+  CosmeticProblem,
+  CatchallClause,
+  ConfluenceProblem,
+  Bound,
+  Generalizable,
+  ConstructorInductive,
+  ConstructorCoInductive,
+  Datatype,
+  Field,
+  Function,
+  Module,
+  Postulate,
+  Primitive,
+  Record,
+  Argument,
+  Macro,
+  Operator,
+]
+
+// the custom modifiers agda-mode gives its semantic tokens
+let registerModifiers = () => {
+  let registry = ColorThemeData.TokenClassificationRegistry.get()
+  let registered = registry->ColorThemeData.TokenClassificationRegistry.getTokenModifiers
+  [SemanticToken.TokenModifier.Agda, Primitive, CoInductive]->Array.forEach(modifier => {
+    let id = SemanticToken.TokenModifier.toString(modifier)
+    if !(registered->Array.some(registered => registered.id == id)) {
+      registry->ColorThemeData.TokenClassificationRegistry.registerTokenModifier(id, id)
+    }
+  })
+}
+
+// the CSS rule of an aspect, or `None` if the theme defines no style for it
+let rule = (themeData, aspect) => {
+  let ((tokenType, modifiers), _) = Aspect.toTokenTypeAndModifiersAndDecoration(aspect)
+  tokenType->Option.flatMap(tokenType =>
+    themeData
+    ->ColorThemeData.getTokenStyleMetadata(
+      SemanticToken.TokenType.toString(tokenType),
+      modifiers->Array.map(SemanticToken.TokenModifier.toString),
+      "agda",
+    )
+    ->Option.flatMap(style => {
+      // foreground index 0 means no color
+      let color =
+        style.foreground
+        ->Option.flatMap(index => index == 0 ? None : themeData->ColorThemeData.tokenColorMap->Array.get(index))
+        ->Option.map(color => "color: " ++ color ++ ";")
+      let bold = style.bold->Option.map(bold => "font-weight: " ++ (bold ? "bold" : "normal") ++ ";")
+      let italic =
+        style.italic->Option.map(italic => "font-style: " ++ (italic ? "italic" : "normal") ++ ";")
+      let decoration = switch (style.underline, style.strikethrough) {
+      | (None, None) => None
+      | (underline, strikethrough) =>
+        let lines = [
+          underline == Some(true) ? Some("underline") : None,
+          strikethrough == Some(true) ? Some("line-through") : None,
+        ]->Array.filterMap(x => x)
+        Some("text-decoration: " ++ (lines == [] ? "none" : lines->Array.join(" ")) ++ ";")
+      }
+      let declarations = [color, bold, italic, decoration]->Array.filterMap(x => x)
+      declarations == []
+        ? None
+        : Some(
+            ".agda-aspect-" ++
+            Aspect.toAgdaName(aspect) ++
+            " { " ++
+            declarations->Array.join(" ") ++ " }",
+          )
+    })
+  )
+}
+
 // `read` gets a URI string and returns the file's text
 let make = async (
-  ~theme as _: theme,
-  ~read as _: string => promise<string>,
-  ~tokenColorCustomizations as _: option<JSON.t>,
-  ~semanticTokenColorCustomizations as _: option<JSON.t>,
-  ~semanticHighlighting as _: [#on | #off | #configuredByTheme],
-): string => ""
+  ~theme: theme,
+  ~read: string => promise<string>,
+  ~tokenColorCustomizations: option<JSON.t>,
+  ~semanticTokenColorCustomizations: option<JSON.t>,
+  ~semanticHighlighting: [#on | #off | #configuredByTheme],
+): string => {
+  registerModifiers()
+  let themeData = ColorThemeData.fromExtensionTheme(
+    {
+      id: theme.settingsId,
+      label: theme.settingsId,
+      path: theme.location,
+      uiTheme: theme.uiTheme,
+    },
+    theme.location,
+  )
+  await themeData->ColorThemeData.ensureLoaded({readExtensionResource: read})
+  tokenColorCustomizations->Option.forEach(customizations =>
+    themeData->ColorThemeData.setCustomTokenColors(customizations)
+  )
+  themeData->ColorThemeData.setCustomSemanticTokenColors(semanticTokenColorCustomizations)
+  let enabled = switch semanticHighlighting {
+  | #on => true
+  | #off => false
+  | #configuredByTheme => themeData->ColorThemeData.semanticHighlighting
+  }
+  enabled ? aspects->Array.filterMap(aspect => rule(themeData, aspect))->Array.join("\n") : ""
+}
