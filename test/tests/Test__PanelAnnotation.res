@@ -216,4 +216,31 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       ],
     )
   })
+
+  it("(k) should tag an operator with only its first aspect that has a token type", () => {
+    let raw = "x ≡ x"
+    // what Agda sends for `≡`: the name kind, then `operator`
+    let operator: Token.t<Token.agdaOffset> = {
+      start: 2,
+      end: 3,
+      aspects: [Datatype, Operator],
+      isTokenBased: false,
+      note: None,
+      source: None,
+    }
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, [operator]),
+      [
+        Item.Unlabeled(
+          RichText.RichText([
+            text("x ", []),
+            text("≡", ["agda-aspect-datatype"]),
+            text(" x", []),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
