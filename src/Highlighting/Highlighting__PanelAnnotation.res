@@ -76,9 +76,10 @@ module Aligner = {
 
   // Matches `s` against `raw` from `from`: non-whitespace characters exactly,
   // any whitespace run in `s` against any non-empty whitespace run in `raw`.
-  // Returns, for every prefix that matched as a whole step, the raw positions
-  // of its characters and the raw position after it, longest last.
-  let matchSteps = (self, s, from): array<(array<int>, int)> => {
+  // Returns the raw positions of the matched characters of `s`, and for every
+  // prefix that matched as a whole step, its length and the raw position after
+  // it, longest last. A prefix's raw positions are the first `length` positions.
+  let matchSteps = (self, s, from): (array<int>, array<(int, int)>) => {
     let steps = []
     let positions = []
     let i = ref(0)
@@ -97,7 +98,7 @@ module Aligner = {
           while j.contents < self->length && isWhitespace(self->charAt(j.contents)) {
             j := j.contents + 1
           }
-          steps->Array.push((Array.copy(positions), j.contents))
+          steps->Array.push((Array.length(positions), j.contents))
         } else {
           failed := true
         }
@@ -105,13 +106,19 @@ module Aligner = {
         positions->Array.push(j.contents)
         i := i.contents + 1
         j := j.contents + 1
-        steps->Array.push((Array.copy(positions), j.contents))
+        steps->Array.push((Array.length(positions), j.contents))
       } else {
         failed := true
       }
     }
-    steps
+    (positions, steps)
   }
+
+  // the raw positions of the longest prefix step satisfying `f`, and the raw position after it
+  let lastStep = ((positions, steps), f) =>
+    steps
+    ->findLast(f)
+    ->Option.map(((length, after)) => (Array.slice(positions, ~start=0, ~end=length), after))
 
   // the whole of `s` matched from `from`
   let matchWhole = (self, s, from) =>
@@ -120,7 +127,7 @@ module Aligner = {
     } else {
       self
       ->matchSteps(s, from)
-      ->findLast(((positions, _)) => Array.length(positions) == String.length(s))
+      ->lastStep(((length, _)) => length == String.length(s))
     }
 
   let startsWithBoundary = s => s != "" && isBoundaryChar(String.charAt(s, 0))
@@ -197,7 +204,7 @@ module Aligner = {
       let prefix =
         self
         ->matchSteps(s, self.cursor)
-        ->findLast(((_, after)) => self->boundaryAfter(after))
+        ->lastStep(((_, after)) => self->boundaryAfter(after))
       switch prefix {
       | Some((positions, after)) =>
         self.cursor = after
