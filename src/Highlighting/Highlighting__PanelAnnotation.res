@@ -5,7 +5,10 @@
 // annotations' offsets (0-based code points into the raw text) do not survive
 // into the panel items. `apply` aligns the items' text pieces with the raw
 // text afterwards, and tags the pieces the annotations cover with
-// `agda-aspect-<Agda's name for the aspect>`.
+// `agda-aspect-<Agda's name for the aspect>`. Of the aspects with a semantic
+// token type, only the first one is used, as the editor does in `Tokens.res`
+// (`tokenTypes[0]`), so that their CSS rules do not compete. The aspects with
+// no token type are all used.
 //
 // NOTE: no `vscode` imports here, this module may run in the view.
 
@@ -43,8 +46,22 @@ module Aligner = {
     annotations->Array.forEach(annotation => {
       let start = Agda.OffsetConverter.convert(converter, annotation.start)
       let end = Agda.OffsetConverter.convert(converter, annotation.end)
+      // keep only the first aspect with a token type
+      let typed = ref(false)
+      let aspects = annotation.aspects->Array.filter(aspect => {
+        let ((tokenType, _), _) = Highlighting__AgdaAspect.toTokenTypeAndModifiersAndDecoration(
+          aspect,
+        )
+        switch tokenType {
+        | None => true
+        | Some(_) if typed.contents => false
+        | Some(_) =>
+          typed := true
+          true
+        }
+      })
       let names =
-        annotation.aspects->Array.map(aspect =>
+        aspects->Array.map(aspect =>
           "agda-aspect-" ++ Highlighting__AgdaAspect.toAgdaName(aspect)
         )
       for i in start to end - 1 {
