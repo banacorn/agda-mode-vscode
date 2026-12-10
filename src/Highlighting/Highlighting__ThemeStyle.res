@@ -73,6 +73,26 @@ let registerModifiers = () => {
   })
 }
 
+// The TextMate scopes that color a token when the theme has no semantic color
+// for it, in the order they are tried.
+// Mirrors `contributes.semanticTokenScopes` in package.json, which only the editor reads.
+let fallbackScopes = [("enumMember.agda", ["constant.other", "variable.other.enummember"])]
+
+// the registry keeps duplicates, so the scopes are registered only once
+let fallbackScopesRegistered = ref(false)
+
+let registerFallbackScopes = () =>
+  if !fallbackScopesRegistered.contents {
+    fallbackScopesRegistered := true
+    let registry = ColorThemeData.TokenClassificationRegistry.get()
+    fallbackScopes->Array.forEach(((selector, scopes)) =>
+      registry->ColorThemeData.TokenClassificationRegistry.registerTokenStyleDefault(
+        registry->ColorThemeData.TokenClassificationRegistry.parseTokenSelector(selector),
+        {scopesToProbe: scopes->Array.map(scope => [scope])},
+      )
+    )
+  }
+
 // the CSS rule of an aspect, or `None` if the theme defines no style for it
 let rule = (themeData, aspect) => {
   let ((tokenType, modifiers), _) = Aspect.toTokenTypeAndModifiersAndDecoration(aspect)
@@ -123,6 +143,7 @@ let make = async (
   ~semanticHighlighting: [#on | #off | #configuredByTheme],
 ): string => {
   registerModifiers()
+  registerFallbackScopes()
   let themeData = ColorThemeData.fromExtensionTheme(
     {
       id: theme.settingsId,

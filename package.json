@@ -232,6 +232,16 @@
 				"description": "To distinguish between inductive and coinductive constructors"
 			}
 		],
+		"semanticTokenScopes": [
+			{
+				"scopes": {
+					"enumMember.agda": [
+						"constant.other",
+						"variable.other.enummember"
+					]
+				}
+			}
+		],
 		"configurationDefaults": {
 			"[agda]": {
 				"editor.semanticHighlighting.enabled": true
