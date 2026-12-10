@@ -144,6 +144,8 @@ To change a color, add a rule to the `editor.semanticTokenColorCustomizations` s
 ```
 
 If your theme has no semantic color for constructors, they get its color for constants.
+If it has none for variables, bound variables get its color for parameters.
+A few themes, such as Atom One Dark and Night Owl, keep their usual variable color instead.
 
 ### Problem markers
 

@@ -238,11 +238,79 @@
 					"enumMember.agda": [
 						"constant.other",
 						"variable.other.enummember"
+					],
+					"variable.agda": [
+						"agda.bound",
+						"variable.parameter",
+						"variable.other.readwrite",
+						"entity.name.variable"
 					]
 				}
 			}
 		],
 		"configurationDefaults": {
+			"editor.tokenColorCustomizations": {
+				"[Atom One Dark]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#E06C75"
+							}
+						}
+					]
+				},
+				"[Atom One Light]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#E45649"
+							}
+						}
+					]
+				},
+				"[Night Owl]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#C5E478"
+							}
+						}
+					]
+				},
+				"[Night Owl (No Italics)]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#C5E478"
+							}
+						}
+					]
+				},
+				"[Night Owl Light]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#4876D6"
+							}
+						}
+					]
+				},
+				"[Night Owl Light (No Italics)]": {
+					"textMateRules": [
+						{
+							"scope": "agda.bound",
+							"settings": {
+								"foreground": "#4876D6"
+							}
+						}
+					]
+				}
+			},
 			"[agda]": {
 				"editor.semanticHighlighting.enabled": true
 			},
