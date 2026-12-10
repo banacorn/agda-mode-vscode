@@ -143,6 +143,8 @@ To change a color, add a rule to the `editor.semanticTokenColorCustomizations` s
 }
 ```
 
+If your theme has no semantic color for constructors, they get its color for constants.
+
 ### Problem markers
 
 Problem markers, such as unsolved metas and termination problems, are drawn as backgrounds and underlines.

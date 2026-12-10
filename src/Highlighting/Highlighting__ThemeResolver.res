@@ -37,8 +37,15 @@ external getTokenStyleMetadata: (t, string, array<string>, string) => option<tok
 module TokenClassificationRegistry = {
   type t
   type modifier = {id: string}
+  type selector
+  // each probe is a list of scopes; the first probe the theme colors is used
+  type tokenStyleDefaults = {scopesToProbe: array<array<string>>}
   @module("./../../../../asset/themeResolver.js")
   external get: unit => t = "getTokenClassificationRegistry"
   @send external getTokenModifiers: t => array<modifier> = "getTokenModifiers"
   @send external registerTokenModifier: (t, string, string) => unit = "registerTokenModifier"
+  @send external parseTokenSelector: (t, string) => selector = "parseTokenSelector"
+  @send
+  external registerTokenStyleDefault: (t, selector, tokenStyleDefaults) => unit =
+    "registerTokenStyleDefault"
 }
