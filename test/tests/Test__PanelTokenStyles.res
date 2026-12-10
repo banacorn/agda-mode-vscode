@@ -113,3 +113,30 @@ describe("panel token styles follow the theme", () => {
     Assert.deepStrictEqual(tokenStyles(), Some(""))
   })
 })
+
+// These themes color parameters almost like plain text, so `agda.bound`, the
+// first fallback scope of variables, keeps their usual variable color.
+describe("theme exceptions", () => {
+  it("should define agda.bound in six themes by default", () => {
+    let actual: option<JSON.t> =
+      VSCode.Workspace.getConfiguration(Some("editor"), None)->VSCode.WorkspaceConfiguration.get(
+        "tokenColorCustomizations",
+      )
+    // a plain copy, as VS Code returns a proxy
+    let actual = actual->Option.map(json => json->JSON.stringify->JSON.parseExn)
+    let entry = ((theme, color)) =>
+      `"[${theme}]": {"textMateRules": [{"scope": "agda.bound", "settings": {"foreground": "${color}"}}]}`
+    let expected =
+      [
+        ("Atom One Dark", "#E06C75"),
+        ("Atom One Light", "#E45649"),
+        ("Night Owl", "#C5E478"),
+        ("Night Owl (No Italics)", "#C5E478"),
+        ("Night Owl Light", "#4876D6"),
+        ("Night Owl Light (No Italics)", "#4876D6"),
+      ]
+      ->Array.map(entry)
+      ->Array.join(", ")
+    Assert.deepStrictEqual(actual, Some(JSON.parseExn(`{${expected}}`)))
+  })
+})

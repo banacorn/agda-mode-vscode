@@ -116,6 +116,12 @@ describe("Highlighting__ThemeStyle.make", () => {
 // color. These lists check both package.json (the editor) and ThemeStyle (the
 // panel), so that the two cannot drift apart.
 let constructorScopes = ["constant.other", "variable.other.enummember"]
+let variableScopes = [
+  "agda.bound",
+  "variable.parameter",
+  "variable.other.readwrite",
+  "entity.name.variable",
+]
 
 describe("fallback scopes", () => {
   // the scopes of `selector` in `contributes.semanticTokenScopes` of package.json
@@ -181,6 +187,43 @@ describe("fallback scopes", () => {
           [
             ".agda-aspect-inductiveconstructor { color: #222222; }",
             ".agda-aspect-coinductiveconstructor { color: #222222; }",
+          ],
+        ],
+      )
+    },
+  )
+
+  Async.it("should list the variable scopes in package.json", async () => {
+    Assert.deepStrictEqual(await contributedScopes("variable.agda"), Some(variableScopes))
+  })
+
+  Async.it(
+    "should color variables with the first of their scopes that the theme has",
+    async () => {
+      let lines = skipped =>
+        linesWithout(
+          variableScopes,
+          ~skipped,
+          ["agda-aspect-bound", "agda-aspect-generalizable"],
+        )
+      Assert.deepStrictEqual(
+        await Promise.all([lines(0), lines(1), lines(2), lines(3)]),
+        [
+          [
+            ".agda-aspect-bound { color: #111111; }",
+            ".agda-aspect-generalizable { color: #111111; }",
+          ],
+          [
+            ".agda-aspect-bound { color: #222222; }",
+            ".agda-aspect-generalizable { color: #222222; }",
+          ],
+          [
+            ".agda-aspect-bound { color: #333333; }",
+            ".agda-aspect-generalizable { color: #333333; }",
+          ],
+          [
+            ".agda-aspect-bound { color: #444444; }",
+            ".agda-aspect-generalizable { color: #444444; }",
           ],
         ],
       )
