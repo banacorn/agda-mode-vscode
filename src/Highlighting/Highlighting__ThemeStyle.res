@@ -76,7 +76,20 @@ let registerModifiers = () => {
 // The TextMate scopes that color a token when the theme has no semantic color
 // for it, in the order they are tried.
 // Mirrors `contributes.semanticTokenScopes` in package.json, which only the editor reads.
-let fallbackScopes = [("enumMember.agda", ["constant.other", "variable.other.enummember"])]
+let fallbackScopes = [
+  ("enumMember.agda", ["constant.other", "variable.other.enummember"]),
+  (
+    "variable.agda",
+    [
+      // Not a real scope: package.json colors it, in `configurationDefaults`, for
+      // the themes whose parameter color is close to plain text.
+      "agda.bound",
+      "variable.parameter",
+      "variable.other.readwrite",
+      "entity.name.variable",
+    ],
+  ),
+]
 
 // the registry keeps duplicates, so the scopes are registered only once
 let fallbackScopesRegistered = ref(false)
