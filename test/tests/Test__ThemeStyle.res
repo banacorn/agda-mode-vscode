@@ -111,3 +111,79 @@ describe("Highlighting__ThemeStyle.make", () => {
     },
   )
 })
+
+// The TextMate scopes agda-mode adds as fallbacks for themes without a semantic
+// color. These lists check both package.json (the editor) and ThemeStyle (the
+// panel), so that the two cannot drift apart.
+let constructorScopes = ["constant.other", "variable.other.enummember"]
+
+describe("fallback scopes", () => {
+  // the scopes of `selector` in `contributes.semanticTokenScopes` of package.json
+  let contributedScopes = async (selector): option<array<string>> => {
+    let packageJson = await Test__Util.File.read(
+      Test__Util.Path.toAbsolute("../../../../package.json"),
+    )
+    let field = (json, name) => json->JSON.Decode.object->Option.flatMap(Dict.get(_, name))
+    packageJson
+    ->JSON.parseExn
+    ->field("contributes")
+    ->Option.flatMap(field(_, "semanticTokenScopes"))
+    ->Option.flatMap(JSON.Decode.array)
+    ->Option.flatMap(Array.get(_, 0))
+    ->Option.flatMap(field(_, "scopes"))
+    ->Option.flatMap(field(_, selector))
+    ->Option.flatMap(JSON.Decode.array)
+    ->Option.map(scopes => scopes->Array.filterMap(JSON.Decode.string))
+  }
+
+  // the CSS lines for a theme that colors only `scopes` without the first
+  // `skipped` ones: the first scope is #111111, the second #222222, and so on
+  let linesWithout = async (scopes, ~skipped, classNames) => {
+    let tokenColors =
+      scopes
+      ->Array.mapWithIndex((scope, index) => {
+        let color = "#" ++ Int.toString(index + 1)->String.repeat(6)
+        `{"scope": "${scope}", "settings": {"foreground": "${color}"}}`
+      })
+      ->Array.sliceToEnd(~start=skipped)
+      ->Array.join(", ")
+    let location = "memory:/t/fallback.json"
+    let css = await Highlighting__ThemeStyle.make(
+      ~theme={location, settingsId: "Fallback Theme", uiTheme: "vs-dark"},
+      ~read=read(Dict.fromArray([(location, `{"tokenColors": [${tokenColors}]}`)]), ...),
+      ~tokenColorCustomizations=None,
+      ~semanticTokenColorCustomizations=None,
+      ~semanticHighlighting=#on,
+    )
+    linesOf(css, classNames)
+  }
+
+  Async.it("should list the constructor scopes in package.json", async () => {
+    Assert.deepStrictEqual(await contributedScopes("enumMember.agda"), Some(constructorScopes))
+  })
+
+  Async.it(
+    "should color constructors with the first of their scopes that the theme has",
+    async () => {
+      let lines = skipped =>
+        linesWithout(
+          constructorScopes,
+          ~skipped,
+          ["agda-aspect-inductiveconstructor", "agda-aspect-coinductiveconstructor"],
+        )
+      Assert.deepStrictEqual(
+        await Promise.all([lines(0), lines(1)]),
+        [
+          [
+            ".agda-aspect-inductiveconstructor { color: #111111; }",
+            ".agda-aspect-coinductiveconstructor { color: #111111; }",
+          ],
+          [
+            ".agda-aspect-inductiveconstructor { color: #222222; }",
+            ".agda-aspect-coinductiveconstructor { color: #222222; }",
+          ],
+        ],
+      )
+    },
+  )
+})
