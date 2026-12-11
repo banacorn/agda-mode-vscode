@@ -127,13 +127,7 @@ describe("Highlighting__PanelLiteral.parse without annotations", () => {
             text("", []),
             errorLink,
             text(
-              `: error: [UnequalTerms]
-The terms
-  "a"
-and
-  "A.agda:1.1"
-are not equal at type String
-when checking that the expression refl has type "a" ≡ "A.agda:1.1"`,
+              ": error: [UnequalTerms]\nThe terms\n  \"a\"\nand\n  \"A.agda:1.1\"\nare not equal at type String\nwhen checking that the expression refl has type \"a\" ≡ \"A.agda:1.1\"",
               [],
             ),
           ]),
