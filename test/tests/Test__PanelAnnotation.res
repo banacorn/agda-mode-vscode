@@ -279,8 +279,10 @@ describe("Highlighting__PanelAnnotation.apply", () => {
 
   it("(m) should link a name to its definition site", () => {
     let raw = "N → N"
+    // `Filepath.make` uses the platform's separators, so this is `\a\Q.agda` on Windows
+    let file = Parser.Filepath.make("/a/Q.agda")
     let annotations = [
-      {...annotation(0, 1, Function), source: Some((Parser.Filepath.make("/a/Q.agda"), 22))},
+      {...annotation(0, 1, Function), source: Some((file, 22))},
       annotation(4, 5, Function),
     ]
     Assert.deepStrictEqual(
@@ -288,7 +290,11 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       [
         Item.Unlabeled(
           RichText.RichText([
-            RichText.Inline.Link(Link.Definition("/a/Q.agda", 22), [text("N", function)], []),
+            RichText.Inline.Link(
+              Link.Definition(Parser.Filepath.toString(file), 22),
+              [text("N", function)],
+              [],
+            ),
             text(" → ", []),
             text("N", function),
           ]),
