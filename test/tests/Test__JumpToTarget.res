@@ -2,6 +2,7 @@ open Mocha
 open Test__Util
 
 @module("node:fs/promises") external mkdtemp: string => promise<string> = "mkdtemp"
+@module("node:fs/promises") external writeFile: (string, string) => promise<unit> = "writeFile"
 @module("node:fs/promises") external symlink: (string, string) => promise<unit> = "symlink"
 // `vscode.env`, whose `openExternal` a test can replace: VS Code freezes it only outside extension tests
 type env
@@ -446,5 +447,33 @@ describe("EventFromView.JumpToTarget", () => {
     }
 
     Assert.deepStrictEqual(opened, ["https://agda.readthedocs.io/en/v2.9.0/"])
+  })
+
+  Async.it("should jump to a Definition link's offset past non-BMP and CRLF text", async () => {
+    let ctx = await AgdaMode.makeAndLoad(filename)
+    let tempDir = await mkdtemp(NodeJs.Path.join([NodeJs.Os.tmpdir(), "agda-mode-jump-"]))
+    let definitionPath = NodeJs.Path.join([tempDir, "Definition.agda"])
+    await writeFile(definitionPath, "𝕏 : Set\r\nfoo : Set\r\n")
+
+    // Agda's 1-based offset of `foo`: 7 code points, then the CRLF counted as one
+    let result = try {
+      await jump(ctx, Link.Definition(definitionPath, 9))
+      Ok(activeSelections())
+    } catch {
+    | exn => Error(exn)
+    }
+    let _ = await FS.deleteRecursive(VSCode.Uri.file(tempDir))
+
+    switch result {
+    | Error(exn) => raise(exn)
+    | Ok(after) =>
+      Assert.deepStrictEqual(
+        after,
+        Some((
+          normalize(definitionPath),
+          [VSCode.Range.make(VSCode.Position.make(1, 0), VSCode.Position.make(1, 0))],
+        )),
+      )
+    }
   })
 })
