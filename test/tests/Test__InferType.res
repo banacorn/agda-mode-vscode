@@ -45,7 +45,8 @@ describe("agda-mode.infer-type panel", () => {
   Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
   Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
 
-  // Agda 2.9+ annotates the inferred type; Agda 2.9.0 tags this `ℕ` as `function`
+  // Agda 2.9+ annotates the inferred type; Agda 2.9.0 tags this `ℕ` as `function`,
+  // with its definition site
   Async.it("should color the inferred type on Agda 2.9", async () => {
     let ctx = await AgdaMode.makeAndLoad(filename)
     await AgdaMode.execute(
@@ -62,7 +63,14 @@ describe("agda-mode.infer-type panel", () => {
         body,
         Some([
           Item.Unlabeled(
-            RichText.RichText([RichText.Inline.Text("ℕ", ["agda-aspect-function"])]),
+            RichText.RichText([
+              // linked to its definition, `data ℕ` on line 3: Agda's 1-based code-point offset
+              RichText.Inline.Link(
+                Link.Definition(Path.asset(filename), 30),
+                [RichText.Inline.Text("ℕ", ["agda-aspect-function"])],
+                [],
+              ),
+            ]),
             None,
             None,
           ),

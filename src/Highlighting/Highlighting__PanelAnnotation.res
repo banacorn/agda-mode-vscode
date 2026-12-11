@@ -11,7 +11,9 @@
 // no token type are all used.
 //
 // Text covered by an annotation with a `url` becomes a `Link.Url` to that
-// address. Where several such annotations cover a character, the first one wins.
+// address, and text covered by an annotation with a definition site becomes a
+// `Link.Definition` to it. Where several such annotations cover a character,
+// the first one wins.
 //
 // NOTE: no `vscode` imports here, this module may run in the view.
 
@@ -70,7 +72,12 @@ module Aligner = {
         aspects->Array.map(aspect =>
           "agda-aspect-" ++ Highlighting__AgdaAspect.toAgdaName(aspect)
         )
-      let target = annotation.url->Option.map(url => Link.Url(url))
+      let target = switch (annotation.url, annotation.source) {
+      | (Some(url), _) => Some(Link.Url(url))
+      | (None, Some((file, offset))) =>
+        Some(Link.Definition(Parser.Filepath.toString(file), offset))
+      | (None, None) => None
+      }
       for i in start to end - 1 {
         switch classes[i] {
         | Some(existing) =>
