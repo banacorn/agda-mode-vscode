@@ -9,6 +9,7 @@ let token = (start, end, aspects, source): Token.t<Token.agdaOffset> => {
   isTokenBased: false,
   note: None,
   source: source->Option.map(offset => (Parser.Filepath.make("/tmp/Test.agda"), offset)),
+  url: None,
 }
 
 describe("Highlighting__AgdaStaleNameWorkaround.filter", () => {

@@ -9,6 +9,7 @@ let annotation = (start, end, aspect): Token.t<Token.agdaOffset> => {
   isTokenBased: false,
   note: None,
   source: None,
+  url: None,
 }
 
 let text = (s, classNames) => RichText.Inline.Text(s, classNames)
@@ -227,6 +228,7 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       isTokenBased: false,
       note: None,
       source: None,
+      url: None,
     }
     Assert.deepStrictEqual(
       Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, [operator]),

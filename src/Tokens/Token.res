@@ -21,6 +21,8 @@ type t<'a> = {
   // Same-file definitions: offset is a VSCode (UTF-16) offset (converted at load, rebased on edit).
   // Cross-file definitions: offset is an Agda 1-based offset (converted at use time in lookupSrcLoc).
   source: option<(Parser.Filepath.t, int)>,
+  // the address of Agda 2.9's `url` aspect, set only on info-action annotations
+  url: option<string>,
 }
 
 let toStringWithoutOffsets = self =>
@@ -28,6 +30,10 @@ let toStringWithoutOffsets = self =>
     switch self.source {
     | None => ""
     | Some((_s, i)) => " [src: " ++ string_of_int(i) ++ "]"
+    } ++
+    switch self.url {
+    | None => ""
+    | Some(url) => " [url: " ++ url ++ "]"
     }
 
 let toString = self =>
@@ -58,6 +64,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
               isTokenBased: false, // NOTE: fix this
               note: None, // NOTE: fix this
               source: Some((Parser.Filepath.make(filepath), index)),
+              url: None,
             },
           )
         )
@@ -72,6 +79,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
+          url: None,
         })
       )
     | [A(start'), A(end'), aspects, _] =>
@@ -83,6 +91,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
+          url: None,
         })
       )
     | _ => None
@@ -115,6 +124,7 @@ let decodeToken: JsonCombinators.Json.Decode.t<t<agdaOffset>> = {
     isTokenBased,
     note,
     source: source->Option.map(((filepath, offset)) => (Parser.Filepath.make(filepath), offset)),
+    url: None,
   })
 }
 

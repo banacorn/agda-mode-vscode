@@ -488,6 +488,7 @@ describe("Tokens", () => {
       isTokenBased: false,
       note: None,
       source: None,
+      url: None,
     }
 
     // a small pool of real aspects, so generated inserts overlap often

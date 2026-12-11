@@ -155,6 +155,7 @@ describe("Token", () => {
           isTokenBased: false,
           note: None,
           source: None,
+          url: None,
         })
         Assert.deepStrictEqual(result, expected)
       },
@@ -172,6 +173,7 @@ describe("Token", () => {
           isTokenBased: false,
           note: None,
           source: None,
+          url: None,
         })
         Assert.deepStrictEqual(result, expected)
       },
@@ -196,6 +198,7 @@ describe("Token", () => {
           isTokenBased: false,
           note: None,
           source: Some((Parser.Filepath.make("/path/to/file.agda"), 42)),
+          url: None,
         })
         Assert.deepStrictEqual(result, expected)
       },
@@ -213,6 +216,7 @@ describe("Token", () => {
           isTokenBased: false,
           note: None,
           source: None,
+          url: None,
         })
         Assert.deepStrictEqual(result, expected)
       },
@@ -289,6 +293,7 @@ describe("Token", () => {
             isTokenBased: false,
             note: None,
             source: None,
+            url: None,
           },
           {
             Token.start: 29, // 30 - 1
@@ -297,6 +302,7 @@ describe("Token", () => {
             isTokenBased: false,
             note: None,
             source: None,
+            url: None,
           },
         ]
         Assert.deepStrictEqual(result, expected)
@@ -322,6 +328,7 @@ describe("Token", () => {
             isTokenBased: false,
             note: None,
             source: None,
+            url: None,
           },
           {
             Token.start: 49, // 50 - 1
@@ -330,6 +337,7 @@ describe("Token", () => {
             isTokenBased: false,
             note: None,
             source: None,
+            url: None,
           },
         ]
         Assert.deepStrictEqual(result, expected)
@@ -412,6 +420,7 @@ describe("Token", () => {
               isTokenBased: false,
               note: None,
               source: None,
+              url: None,
             },
           ]
           Assert.deepStrictEqual(tokens, expectedTokens)
@@ -444,6 +453,7 @@ describe("Token", () => {
       isTokenBased: false,
       note: None,
       source: Some((Parser.Filepath.make("/test.agda"), 42)),
+      url: None,
     }
 
     it(
