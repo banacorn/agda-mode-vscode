@@ -154,13 +154,19 @@ describe("issue #87: Load through the downloaded ALS", () => {
       stopListening()
 
       let header = state.panelCache.display->Option.map(((header, _body)) => header)
-      // `source` and `note` are left out: `source` holds absolute paths that differ per host
+      // `source` and `note` are left out: `source` holds absolute paths that differ per host.
+      // Ranges are compared as line and column, which do not depend on the line endings
+      // of the checkout (CRLF on Windows runners).
+      let position = offset => {
+        let point = state.document->VSCode.TextDocument.positionAt(offset)
+        (VSCode.Position.line(point), VSCode.Position.character(point))
+      }
       let tokens =
         state.tokens
         ->Tokens.toTokenArray
         ->Array.map(token => (
-          token.Token.start,
-          token.Token.end,
+          position(token.Token.start),
+          position(token.Token.end),
           token.Token.aspects->Array.map(Tokens.Aspect.toString),
         ))
       let expected = (await downloadedNativePaths(channel, platformTag))->Array.map(path => (
@@ -169,31 +175,31 @@ describe("issue #87: Load through the downloaded ALS", () => {
       ))
       await AgdaMode.quit({filepath, channels: exports.channels, state})
 
-      // what Agda 2.9.0 highlights in DownloadedALS.agda, in VS Code offsets
+      // what Agda 2.9.0 highlights in DownloadedALS.agda, as (line, column) ranges
       let expectedTokens = [
-        (0, 6, ["Keyword"]),
-        (7, 20, ["Module"]),
-        (21, 26, ["Keyword"]),
-        (28, 32, ["Keyword"]),
-        (33, 36, ["Datatype"]),
-        (37, 38, ["Symbol"]),
-        (39, 42, ["Primitive"]),
-        (43, 48, ["Keyword"]),
-        (51, 55, ["ConstructorInductive"]),
-        (56, 57, ["Symbol"]),
-        (58, 61, ["Datatype"]),
-        (64, 67, ["ConstructorInductive"]),
-        (68, 69, ["Symbol"]),
-        (70, 73, ["Datatype"]),
-        (74, 75, ["Symbol"]),
-        (76, 79, ["Datatype"]),
-        (81, 84, ["Function"]),
-        (85, 86, ["Symbol"]),
-        (87, 90, ["Datatype"]),
-        (91, 94, ["Function"]),
-        (95, 96, ["Symbol"]),
-        (97, 100, ["ConstructorInductive"]),
-        (101, 105, ["ConstructorInductive"]),
+        ((0, 0), (0, 6), ["Keyword"]),
+        ((0, 7), (0, 20), ["Module"]),
+        ((0, 21), (0, 26), ["Keyword"]),
+        ((2, 0), (2, 4), ["Keyword"]),
+        ((2, 5), (2, 8), ["Datatype"]),
+        ((2, 9), (2, 10), ["Symbol"]),
+        ((2, 11), (2, 14), ["Primitive"]),
+        ((2, 15), (2, 20), ["Keyword"]),
+        ((3, 2), (3, 6), ["ConstructorInductive"]),
+        ((3, 7), (3, 8), ["Symbol"]),
+        ((3, 9), (3, 12), ["Datatype"]),
+        ((4, 2), (4, 5), ["ConstructorInductive"]),
+        ((4, 6), (4, 7), ["Symbol"]),
+        ((4, 8), (4, 11), ["Datatype"]),
+        ((4, 12), (4, 13), ["Symbol"]),
+        ((4, 14), (4, 17), ["Datatype"]),
+        ((6, 0), (6, 3), ["Function"]),
+        ((6, 4), (6, 5), ["Symbol"]),
+        ((6, 6), (6, 9), ["Datatype"]),
+        ((7, 0), (7, 3), ["Function"]),
+        ((7, 4), (7, 5), ["Symbol"]),
+        ((7, 6), (7, 9), ["ConstructorInductive"]),
+        ((7, 10), (7, 14), ["ConstructorInductive"]),
       ]
       Assert.deepStrictEqual(
         (created, header, dropped, tokens),
