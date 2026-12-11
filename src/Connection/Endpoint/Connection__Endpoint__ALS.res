@@ -304,7 +304,7 @@ module Module: Module = {
     | exception Exn.Error(exn) => Error(Error.ConnectionError(exn))
     }
 
-  let sendRequest = async (self, request, handler, _onDrop) => {
+  let sendRequest = async (self, request, handler, onDrop) => {
     let handler = response => handler(response)
 
     let scheduler = Scheduler.make()
@@ -322,6 +322,7 @@ module Module: Module = {
       | Error(error) =>
         // drop only this response, and keep waiting for `ResponseEnd`
         Js.log2("[ALS] Dropped a response that failed to decode:", Error.toString(error))
+        onDrop(json)
       }
       Ok(Js_json.null)
     })
