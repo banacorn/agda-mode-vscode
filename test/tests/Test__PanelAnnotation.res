@@ -245,4 +245,35 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       ],
     )
   })
+
+  it("(l) should link the text a url annotation covers", () => {
+    let raw = "warning: -W[no]UnreachableClauses"
+    // what Agda 2.9 sends for a warning name: no aspect, only its documentation address
+    let url: Token.t<Token.agdaOffset> = {
+      start: 9,
+      end: 33,
+      aspects: [],
+      isTokenBased: false,
+      note: None,
+      source: None,
+      url: Some("https://agda.readthedocs.io/"),
+    }
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, [url]),
+      [
+        Item.Unlabeled(
+          RichText.RichText([
+            text("warning: ", []),
+            RichText.Inline.Link(
+              Link.Url("https://agda.readthedocs.io/"),
+              [text("-W[no]UnreachableClauses", [])],
+              [],
+            ),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
