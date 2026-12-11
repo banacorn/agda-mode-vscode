@@ -214,6 +214,54 @@ describe("when decoding a ResponseStatus from the Agda Language Server", () => {
   check("[true, true, true]", Response.Status(true, true, true))
 })
 
+describe("when decoding a highlighting response from the Agda Language Server", () => {
+  let check = (tag, contents, expected) =>
+    it(
+      "should decode " ++ tag ++ " " ++ contents,
+      () => {
+        let json = JSON.parseExn(`{"tag": "${tag}", "contents": ${contents}}`)
+        let actual = JsonCombinators.Json.Decode.decode(
+          json,
+          Connection__Endpoint__ALS.ALSResponse.decode,
+        )
+        Assert.deepStrictEqual(
+          actual,
+          Ok(Connection__Endpoint__ALS.ALSResponse.ResponseNonLast(expected)),
+        )
+      },
+    )
+
+  let direct = Response.HighlightingInfoDirect(
+    true,
+    [
+      {
+        Token.start: 9,
+        end: 19,
+        aspects: [Highlighting__AgdaAspect.Keyword],
+        isTokenBased: false,
+        note: None,
+        source: None,
+      },
+    ],
+  )
+  let indirect = Response.HighlightingInfoIndirectJSON("/tmp/agda2-mode123.json")
+
+  // ALS v11 and older: the bare payload
+  check(
+    "ResponseHighlightingInfoDirect",
+    `[true, [[10, 20, ["keyword"], false, null, null]]]`,
+    direct,
+  )
+  check("ResponseHighlightingInfoIndirect", `"/tmp/agda2-mode123.json"`, indirect)
+  // later ALS: the payload and the target file
+  check(
+    "ResponseHighlightingInfoDirect",
+    `[[true, [[10, 20, ["keyword"], false, null, null]]], null]`,
+    direct,
+  )
+  check("ResponseHighlightingInfoIndirect", `["/tmp/agda2-mode123.json", null]`, indirect)
+})
+
 describe("when parsing responses", () =>
   Golden.getGoldenFilepathsSync("../../../../test/tests/Parser/Response")->Array.forEach(filepath =>
     Async.it(
