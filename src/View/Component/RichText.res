@@ -87,7 +87,7 @@ module Module = {
     type rec t =
       | Icon(string, ClassNames.t)
       | Text(string, ClassNames.t)
-      | Link(Common.AgdaRange.t, array<t>, ClassNames.t)
+      | Link(Link.t, array<t>, ClassNames.t)
       | Hole(int)
       | Horz(array<array<t>>)
       | Vert(array<array<t>>)
@@ -103,7 +103,7 @@ module Module = {
         | "Text" => Payload(pair(string, ClassNames.decode)->map((. (s, cs)) => Text(s, cs)))
         | "Link" =>
           Payload(
-            tuple3(Common.AgdaRange.decode, array(decodeRec()), ClassNames.decode)->map((. (
+            tuple3(Link.decode, array(decodeRec()), ClassNames.decode)->map((. (
               r,
               xs,
               cs,
@@ -129,7 +129,7 @@ module Module = {
         | Link(r, s, cs) =>
           Payload(
             "Link",
-            tuple3(Common.AgdaRange.encode, array(encodeRec()), ClassNames.encode)((r, s, cs)),
+            tuple3(Link.encode, array(encodeRec()), ClassNames.encode)((r, s, cs)),
           )
         | Hole(i) => Payload("Hole", int(i))
         | Horz(xs) => Payload("Horz", array(array(encodeRec()))(xs))
@@ -148,7 +148,7 @@ module Module = {
   let hole = i => RichText([Hole(i)])
   let srcLoc = range => RichText([
     Link(
-      range,
+      Link.SrcLoc(range),
       [Icon("link", []), Text(Common.AgdaRange.toString(range), [])],
       ["component-hole"],
     ),
@@ -215,9 +215,9 @@ module Module = {
           let className = Array.concat(["codicon", "codicon-" ++ kind], className)
           let className = {className->Array.join(" ")}
           <div className key={string_of_int(i)} />
-        | Link(range, children, className) =>
+        | Link(target, children, className) =>
           let child = make(~value=RichText(children))
-          <Link key={string_of_int(i)} className jump=true hover=false target=Link.SrcLoc(range)>
+          <Link key={string_of_int(i)} className jump=true hover=false target>
             {child}
           </Link>
         | Hole(index) =>

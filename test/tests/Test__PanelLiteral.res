@@ -39,7 +39,7 @@ when checking that the expression refl has type "a" ≡ "A.agda:1.1"`
 
 // the link to the genuine location at the start of `errorRaw`
 let errorLink = RichText.Inline.Link(
-  Common.AgdaRange.Range(
+  Link.SrcLoc(Common.AgdaRange.Range(
     Some("/a/LocationString.agda"),
     [
       {
@@ -47,7 +47,7 @@ let errorLink = RichText.Inline.Link(
         end_: {line: 6, col: 9, pos: 0},
       },
     ],
-  ),
+  )),
   [RichText.Inline.Icon("link", []), text("/a/LocationString.agda:6,5-9", [])],
   ["component-hole"],
 )
