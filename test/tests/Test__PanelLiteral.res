@@ -107,3 +107,56 @@ describe("Highlighting__PanelLiteral.parse with annotations", () => {
     )
   })
 })
+
+describe("Highlighting__PanelLiteral.parse without annotations", () => {
+  it("should not make a hole link out of a string literal", () => {
+    Assert.deepStrictEqual(
+      parseAndTag(goalRaw, [], parseGoalType),
+      [Item.Labeled("Goal", "special", RichText.string(`"?0" ≡ "?0"`), None, None)],
+    )
+  })
+
+  it("should not make a location link out of a string literal", () => {
+    Assert.deepStrictEqual(
+      parseAndTag(errorRaw, [], parseError),
+      [
+        Item.Labeled(
+          "Error",
+          "error",
+          RichText.RichText([
+            text("", []),
+            errorLink,
+            text(
+              `: error: [UnequalTerms]
+The terms
+  "a"
+and
+  "A.agda:1.1"
+are not equal at type String
+when checking that the expression refl has type "a" ≡ "A.agda:1.1"`,
+              [],
+            ),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
+
+  it("should not open a string literal at the quote of a char literal", () => {
+    // `'"'` is a char literal: `"?0"` after it is a string, `?1` is a hole
+    Assert.deepStrictEqual(
+      parseAndTag(`Goal: f '"' "?0" ?1`, [], parseGoalType),
+      [
+        Item.Labeled(
+          "Goal",
+          "special",
+          RichText.RichText([text(`f '"' "?0" `, []), RichText.Inline.Hole(1)]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
+})

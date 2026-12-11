@@ -84,3 +84,49 @@ describe("agda-mode.goal-type-and-context", () => {
     run(HeadNormal)
   })
 })
+
+describe("agda-mode.goal-type-and-context panel", () => {
+  let filename = "StringHole.agda"
+  let fileContent = ref("")
+  Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
+  Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
+
+  // the goal is `"?0" ≡ "?0"`: the `?0` in the string literals is not a hole
+  Async.it("should not make a hole link out of a string literal", async () => {
+    let ctx = await AgdaMode.makeAndLoad(filename)
+    await AgdaMode.execute(
+      ctx,
+      GoalTypeAndContext(Simplified),
+      ~cursor=VSCode.Position.make(6, 6),
+    )
+    let body = ctx.state.panelCache.display->Option.map(((_header, body)) => body)
+    await ctx->AgdaMode.quit
+
+    let text = (s, classNames) => RichText.Inline.Text(s, classNames)
+    if await AgdaMode.versionGTE("agda", "2.9.0") {
+      Assert.deepStrictEqual(
+        body,
+        Some([
+          Item.Labeled(
+            "Goal",
+            "special",
+            RichText.RichText([
+              text(`"?0"`, ["agda-aspect-string"]),
+              text(" ", []),
+              text("≡", ["agda-aspect-function"]),
+              text(" ", []),
+              text(`"?0"`, ["agda-aspect-string"]),
+            ]),
+            None,
+            None,
+          ),
+        ]),
+      )
+    } else {
+      Assert.deepStrictEqual(
+        body,
+        Some([Item.Labeled("Goal", "special", RichText.string(`"?0" ≡ "?0"`), None, None)]),
+      )
+    }
+  })
+})
