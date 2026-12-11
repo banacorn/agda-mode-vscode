@@ -5,12 +5,15 @@ type t =
   | Hole(int)
   // a web address, opened in the browser
   | Url(string)
+  // a definition site: the file path as Agda sends it, and Agda's 1-based code-point offset
+  | Definition(string, int)
 
 let toString = x =>
   switch x {
   | SrcLoc(range) => AgdaRange.toString(range)
   | Hole(int) => "?" ++ string_of_int(int)
   | Url(url) => url
+  | Definition(file, offset) => file ++ ":" ++ string_of_int(offset)
   }
 
 let decode = {
@@ -20,6 +23,8 @@ let decode = {
     | "LinkRange" => Payload(AgdaRange.decode->map((. range) => SrcLoc(range)))
     | "LinkHole" => Payload(int->map((. index) => Hole(index)))
     | "LinkUrl" => Payload(string->map((. url) => Url(url)))
+    | "LinkDefinition" =>
+      Payload(pair(string, int)->map((. (file, offset)) => Definition(file, offset)))
     | tag => raise(DecodeError("[View.Link] Unknown constructor: " ++ tag))
     }
   })
@@ -32,6 +37,7 @@ let encode = {
     | SrcLoc(range) => Payload("LinkRange", AgdaRange.encode(range))
     | Hole(index) => Payload("LinkHole", int(index))
     | Url(url) => Payload("LinkUrl", string(url))
+    | Definition(file, offset) => Payload("LinkDefinition", pair(string, int)((file, offset)))
     }
     , ...
   )
@@ -91,6 +97,7 @@ let make = (~target=SrcLoc(NoRange), ~jump=false, ~hover=false, ~className=[], ~
     None
   | Hole(index) => Some(Hole(index))
   | Url(url) => Some(Url(url))
+  | Definition(file, offset) => Some(Definition(file, offset))
   | SrcLoc(range) => Some(SrcLoc(range))
   }
 
