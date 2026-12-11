@@ -276,4 +276,26 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       ],
     )
   })
+
+  it("(m) should link a name to its definition site", () => {
+    let raw = "N → N"
+    let annotations = [
+      {...annotation(0, 1, Function), source: Some((Parser.Filepath.make("/a/Q.agda"), 22))},
+      annotation(4, 5, Function),
+    ]
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, annotations),
+      [
+        Item.Unlabeled(
+          RichText.RichText([
+            RichText.Inline.Link(Link.Definition("/a/Q.agda", 22), [text("N", function)], []),
+            text(" → ", []),
+            text("N", function),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
