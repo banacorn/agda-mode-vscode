@@ -128,7 +128,7 @@ describe("Highlighting__PanelAnnotation.apply", () => {
     let items = Emacs__Parser2.parseError(raw)->Emacs__Parser2.render
     let annotations = [annotation(35, 36, Function)]
     let link = RichText.Inline.Link(
-      Common.AgdaRange.Range(
+      Link.SrcLoc(Common.AgdaRange.Range(
         Some("/a/A.agda"),
         [
           {
@@ -136,7 +136,7 @@ describe("Highlighting__PanelAnnotation.apply", () => {
             end_: {line: 9, col: 16, pos: 0},
           },
         ],
-      ),
+      )),
       [RichText.Inline.Icon("link", []), text("/a/A.agda:8,1-9,16", [])],
       ["component-hole"],
     )
