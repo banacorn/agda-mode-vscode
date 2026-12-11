@@ -32,6 +32,54 @@ let toVSCodePosition = (document, position: Common.AgdaPosition.t) => {
   VSCode.Position.make(line, character(0, position.col - 1))
 }
 
+// shows the file a link points to: in the editor that already shows it, or
+// else opened in column One. `None` when it cannot be opened.
+let showFile = async (state: State.t, fileName): option<VSCode.TextEditor.t> => {
+  let path = Parser.filepath(fileName)
+  // compare files by their real paths, so that a symlink and its target are the same file
+  let target = realpath(path)
+  // skip documents of other schemes with the same path, e.g. the `git:` original of a diff editor
+  let isTarget = document =>
+    document->VSCode.TextDocument.uri->VSCode.Uri.scheme == "file" &&
+      realpath(Parser.filepath(document->VSCode.TextDocument.fileName)) == target
+
+  let shownIn =
+    VSCode.Window.visibleTextEditors->Array.find(editor =>
+      isTarget(editor->VSCode.TextEditor.document)
+    )
+  let document = switch shownIn {
+  | Some(editor) => Some(editor->VSCode.TextEditor.document)
+  | None =>
+    switch VSCode.Workspace.textDocuments->Array.find(isTarget) {
+    | Some(document) => Some(document)
+    | None =>
+      try {
+        Some(await VSCode.Workspace.openTextDocumentWithFileName(path))
+      } catch {
+      | _ => None
+      }
+    }
+  }
+  switch document {
+  | None =>
+    // e.g. the file has been moved or deleted since Agda reported the location
+    state.channels.log->Chan.emit(Log.Others("JumpToTarget: cannot open " ++ fileName))
+    VSCode.Window.showErrorMessage("Cannot open " ++ fileName, [])->Promise.done
+    None
+  | Some(document) =>
+    let viewColumn =
+      shownIn
+      ->Option.flatMap(VSCode.TextEditor.viewColumn)
+      ->Option.getOr(VSCode.ViewColumn.One)
+    Some(
+      await VSCode.Window.showTextDocumentWithShowOptions(
+        document,
+        Some(VSCode.TextDocumentShowOptions.make(~viewColumn, ())),
+      ),
+    )
+  }
+}
+
 // from Editor Command to Tasks
 let rec dispatchCommand = async (state: State.t, command): unit => {
   state.channels.log->Chan.emit(CommandDispatched(command))
@@ -470,47 +518,9 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       | SrcLoc(Range(None, _)) =>
         Editor.focus(state.document)
       | SrcLoc(Range(Some(fileName), intervals)) =>
-        let path = Parser.filepath(fileName)
-        // compare files by their real paths, so that a symlink and its target are the same file
-        let target = realpath(path)
-        // skip documents of other schemes with the same path, e.g. the `git:` original of a diff editor
-        let isTarget = document =>
-          document->VSCode.TextDocument.uri->VSCode.Uri.scheme == "file" &&
-            realpath(Parser.filepath(document->VSCode.TextDocument.fileName)) == target
-
-        // reuse the editor that already shows the target, or else open it in column One
-        let shownIn =
-          VSCode.Window.visibleTextEditors->Array.find(editor =>
-            isTarget(editor->VSCode.TextEditor.document)
-          )
-        let document = switch shownIn {
-        | Some(editor) => Some(editor->VSCode.TextEditor.document)
-        | None =>
-          switch VSCode.Workspace.textDocuments->Array.find(isTarget) {
-          | Some(document) => Some(document)
-          | None =>
-            try {
-              Some(await VSCode.Workspace.openTextDocumentWithFileName(path))
-            } catch {
-            | _ => None
-            }
-          }
-        }
-        switch document {
-        | None =>
-          // e.g. the file has been moved or deleted since Agda reported the location
-          state.channels.log->Chan.emit(Log.Others("JumpToTarget: cannot open " ++ fileName))
-          VSCode.Window.showErrorMessage("Cannot open " ++ fileName, [])->Promise.done
-        | Some(document) =>
-          let viewColumn =
-            shownIn
-            ->Option.flatMap(VSCode.TextEditor.viewColumn)
-            ->Option.getOr(VSCode.ViewColumn.One)
-          let editor = await VSCode.Window.showTextDocumentWithShowOptions(
-            document,
-            Some(VSCode.TextDocumentShowOptions.make(~viewColumn, ())),
-          )
-
+        switch await showFile(state, fileName) {
+        | None => ()
+        | Some(editor) =>
           let document = editor->VSCode.TextEditor.document
           let ranges =
             intervals->Array.map(interval =>
@@ -534,7 +544,21 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         Goals.setCursorByIndex(state.goals, state.editor, index)
       | Url(url) =>
         let _ = await VSCode.Env.openExternal(VSCode.Uri.parse(url))
-      | Definition(_, _) => ()
+      | Definition(fileName, offset) =>
+        switch await showFile(state, fileName) {
+        | None => ()
+        | Some(editor) =>
+          let document = editor->VSCode.TextEditor.document
+          // Agda counts the offset from 1, in code points, with CRLF as one character
+          let converter = Agda.OffsetConverter.make(Editor.Text.getAll(document))
+          let position =
+            document->VSCode.TextDocument.positionAt(
+              Agda.OffsetConverter.convert(converter, offset - 1),
+            )
+          let range = VSCode.Range.make(position, position)
+          Editor.Selection.setMany(editor, [range])
+          editor->VSCode.TextEditor.revealRange(range, None)
+        }
       }
     }
   | Escape =>
