@@ -124,10 +124,12 @@ describe("issue #87: Load through the downloaded ALS", () => {
       await updateConnectionSetting("connection.downloadPolicy", Some(JSON.String("Yes")))
 
       let created = []
+      let dropped = []
       let stopListening = exports.channels.log->Chan.on(log =>
         switch log {
         | Log.Connection(EstablishFlow(ConnectionCreated(path, kind))) =>
           created->Array.push((path, kind))
+        | Log.ResponseDropped(json) => dropped->Array.push(json)
         | _ => ()
         }
       )
@@ -159,8 +161,8 @@ describe("issue #87: Load through the downloaded ALS", () => {
       await AgdaMode.quit({filepath, channels: exports.channels, state})
 
       Assert.deepStrictEqual(
-        (created, header),
-        (expected, Some(View.Header.Plain("*All Done*"))),
+        (created, header, dropped),
+        (expected, Some(View.Header.Plain("*All Done*")), []),
       )
     }
   })
