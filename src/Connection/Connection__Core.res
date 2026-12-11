@@ -69,6 +69,7 @@ module type Module = {
     VSCode.TextDocument.t,
     Request.t,
     Response.t => promise<unit>,
+    JSON.t => unit,
   ) => promise<result<unit, Error.t>>
 
   // utility
@@ -889,7 +890,7 @@ module Module: Module = {
     }
   }
 
-  let sendRequest = async (connection, document, request, handler) => {
+  let sendRequest = async (connection, document, request, handler, onDrop) => {
     // encode the Request to some string (native paths)
     let encodeRequest = (document, version) => {
       let filepath = document->VSCode.TextDocument.fileName->Parser.filepath
@@ -941,7 +942,7 @@ module Module: Module = {
 
     switch connection {
     | ALS(conn, _path, _versionInfo) =>
-      switch await ALS.sendRequest(conn, encodeRequest(document, conn.agdaVersion), handler) {
+      switch await ALS.sendRequest(conn, encodeRequest(document, conn.agdaVersion), handler, onDrop) {
       | Error(error) =>
         // stop the connection on error
         let _ = await destroy(Some(connection), Chan.make())
@@ -959,7 +960,7 @@ module Module: Module = {
     | ALSWASM(conn, wasmLoader, _path, _version) =>
       // Use the same ALS.sendRequest pattern as regular ALS connections
       let payload = encodeRequestForWASM(wasmLoader, document, conn.agdaVersion)
-      switch await ALS.sendRequest(conn, payload, handler) {
+      switch await ALS.sendRequest(conn, payload, handler, onDrop) {
       | Error(error) =>
         // stop the connection on error
         let _ = await destroy(Some(connection), Chan.make())

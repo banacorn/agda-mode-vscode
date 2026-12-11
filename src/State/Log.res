@@ -286,6 +286,7 @@ type t =
   | CommandHandled(Command.t)
   | RequestSent(Request.t)
   | ResponseHandled(Response.t)
+  | ResponseDropped(string) // a response that failed to decode, as JSON
   | Registry(Registry.t)
   | TokensReset(string) // reason
   | SwitchVersionUI(SwitchVersion.t) // SwitchVersion UI event
@@ -300,6 +301,7 @@ let toString = log =>
   | CommandDispatched(command) => " <=== " ++ Command.toString(command)
   | RequestSent(request) => "   <- " ++ Request.toString(request)
   | ResponseHandled(response) => "    > " ++ Response.toString(response)
+  | ResponseDropped(json) => "[ ALS              ] Dropped: " ++ json
   | CommandHandled(command) => " ===> " ++ Command.toString(command)
   | Registry(event) => "[ Registry         ] " ++ Registry.toString(event)
   | TokensReset(reason) => "Tokens reset: " ++ reason

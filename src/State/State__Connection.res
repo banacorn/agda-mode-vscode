@@ -33,6 +33,7 @@ let sendRequest = async (
       let _ = await Registry__Connection.withOwnerContext(state.id, () => composedHandler(response))
       state.channels.log->Chan.emit(ResponseHandled(response))
     }
+    let onDrop = json => state.channels.log->Chan.emit(ResponseDropped(JSON.stringify(json)))
 
     state.channels.log->Chan.emit(RequestSent(request))
     // only resolve the promise after:
@@ -55,6 +56,7 @@ let sendRequest = async (
               state.document,
               request,
               onResponse,
+              onDrop,
             )
             Tokens.endLoad(state.tokens)
             result
@@ -64,7 +66,7 @@ let sendRequest = async (
             raise(exn)
           }
         })
-      | _ => await Connection.sendRequest(connection, state.document, request, onResponse)
+      | _ => await Connection.sendRequest(connection, state.document, request, onResponse, onDrop)
       }
     })
 
