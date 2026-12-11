@@ -18,6 +18,9 @@ module DisplayInfo = {
   let handle = async (state, x, annotations: array<Token.t<Token.agdaOffset>>) => {
     // tags the items rendered from Agda's text `raw` with the annotations Agda 2.9+ sends
     let tag = (items, raw) => Highlighting__PanelAnnotation.apply(items, raw, annotations)
+    // parses Agda's text `raw` with `parser`, keeping literals from becoming links, then tags it
+    let render = (raw, parser) =>
+      Highlighting__PanelLiteral.parse(raw, annotations, parser)->tag(raw)
     switch x {
     | Response.DisplayInfo.Generic(header, body) =>
       await State__View.Panel.display(state, Plain(header), body)
@@ -38,7 +41,7 @@ module DisplayInfo = {
       )
     | Constraints(None) => await State__View.Panel.display(state, Plain("No Constraints"), [])
     | Constraints(Some(body)) =>
-      let items = Emacs__Parser2.parseOutputs(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseOutputs)
       await State__View.Panel.display(state, Plain("Constraints"), items)
     | AllGoalsWarnings(_, "nil") =>
       if state.tokens->Tokens.getHoles->Map.size > 0 {
@@ -61,7 +64,7 @@ module DisplayInfo = {
       }
     | AllGoalsWarnings(header, body) =>
       let items =
-        Emacs__Parser2.parseAllGoalsWarnings(header, body)->Emacs__Parser2.render->tag(body)
+        render(body, body => Emacs__Parser2.parseAllGoalsWarnings(header, body)->Emacs__Parser2.render)
       await State__View.Panel.display(state, Plain(header), items)
     | AllGoalsWarningsALS(header, goals, metas, warnings, errors) =>
       let errors = errors->Array.map(raw => Item.error(RichText.string(raw), Some(raw)))
@@ -72,31 +75,31 @@ module DisplayInfo = {
         Array.flat([goals, metas, errors, warnings]),
       )
     | Time(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Time"), items)
     | Error(body) =>
-      let items = Emacs__Parser2.parseError(body)->Emacs__Parser2.render->tag(body)
+      let items = render(body, body => Emacs__Parser2.parseError(body)->Emacs__Parser2.render)
       await State__View.Panel.display(state, Error("Error"), items)
     | Intro(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Intro"), items)
     | Auto(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Auto"), items)
     | ModuleContents(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Module Contents"), items)
     | SearchAbout(body) =>
-      let items = Emacs__Parser2.parseAndRenderSearchAbout(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderSearchAbout)
       await State__View.Panel.display(state, Plain("Search About"), items)
     | WhyInScope(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Scope info"), items)
     | NormalForm(body) =>
-      let items = Emacs__Parser2.parseAndRenderTextWithLocation(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseAndRenderTextWithLocation)
       await State__View.Panel.display(state, Plain("Normal form"), items)
     | GoalType(body) =>
-      let items = Emacs__Parser2.parseGoalType(body)->Emacs__Parser2.render->tag(body)
+      let items = render(body, body => Emacs__Parser2.parseGoalType(body)->Emacs__Parser2.render)
       await State__View.Panel.display(state, Plain("Goal and Context"), items)
     | CurrentGoalALS(item) => await State__View.Panel.display(state, Plain("Current Goal"), [item])
     | CurrentGoal(payload) =>
@@ -114,7 +117,7 @@ module DisplayInfo = {
     | InferredTypeALS(item) =>
       await State__View.Panel.display(state, Plain("Inferred type"), [item])
     | Context(body) =>
-      let items = Emacs__Parser2.parseOutputs(body)->tag(body)
+      let items = render(body, Emacs__Parser2.parseOutputs)
       await State__View.Panel.display(state, Plain("Context"), items)
     | HelperFunction(payload) =>
       await VSCode.Env.clipboard->VSCode.Clipboard.writeText(payload)
