@@ -154,15 +154,50 @@ describe("issue #87: Load through the downloaded ALS", () => {
       stopListening()
 
       let header = state.panelCache.display->Option.map(((header, _body)) => header)
+      // `source` and `note` are left out: `source` holds absolute paths that differ per host
+      let tokens =
+        state.tokens
+        ->Tokens.toTokenArray
+        ->Array.map(token => (
+          token.Token.start,
+          token.Token.end,
+          token.Token.aspects->Array.map(Tokens.Aspect.toString),
+        ))
       let expected = (await downloadedNativePaths(channel, platformTag))->Array.map(path => (
         path,
         Log.Connection.EstablishFlow.ALS,
       ))
       await AgdaMode.quit({filepath, channels: exports.channels, state})
 
+      // what Agda 2.9.0 highlights in DownloadedALS.agda, in VS Code offsets
+      let expectedTokens = [
+        (0, 6, ["Keyword"]),
+        (7, 20, ["Module"]),
+        (21, 26, ["Keyword"]),
+        (28, 32, ["Keyword"]),
+        (33, 36, ["Datatype"]),
+        (37, 38, ["Symbol"]),
+        (39, 42, ["Primitive"]),
+        (43, 48, ["Keyword"]),
+        (51, 55, ["ConstructorInductive"]),
+        (56, 57, ["Symbol"]),
+        (58, 61, ["Datatype"]),
+        (64, 67, ["ConstructorInductive"]),
+        (68, 69, ["Symbol"]),
+        (70, 73, ["Datatype"]),
+        (74, 75, ["Symbol"]),
+        (76, 79, ["Datatype"]),
+        (81, 84, ["Function"]),
+        (85, 86, ["Symbol"]),
+        (87, 90, ["Datatype"]),
+        (91, 94, ["Function"]),
+        (95, 96, ["Symbol"]),
+        (97, 100, ["ConstructorInductive"]),
+        (101, 105, ["ConstructorInductive"]),
+      ]
       Assert.deepStrictEqual(
-        (created, header, dropped),
-        (expected, Some(View.Header.Plain("*All Done*")), []),
+        (created, header, dropped, tokens),
+        (expected, Some(View.Header.Plain("*All Done*")), [], expectedTokens),
       )
     }
   })
