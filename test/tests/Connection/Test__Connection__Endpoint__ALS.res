@@ -37,7 +37,7 @@ let makeFakeLSPConnection: Binding.LanguageClient.t => LSP.t = %raw(`function (c
 }`)
 
 // Sends a command over the fake client, and returns the result of `sendRequest`
-// with every response that reached the handler.
+// with every response that reached the handler, and every response passed to `onDrop`.
 let run = async (reply, responses) => {
   let conn: Connection__Endpoint__ALS.t = {
     client: makeFakeLSPConnection(
@@ -48,13 +48,14 @@ let run = async (reply, responses) => {
     method: Connection__Transport.ViaPipe("mock-als-path", []),
   }
   let handled = []
+  let dropped = []
   let result = await Connection__Endpoint__ALS.sendRequest(
     conn,
     "cmd",
     async response => handled->Array.push(response),
-    _ => (),
+    json => dropped->Array.push(json),
   )
-  (result, handled)
+  (result, handled, dropped)
 }
 
 describe("Connection__Endpoint__ALS.sendRequest", () => {
@@ -70,7 +71,7 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
     )
     Assert.deepStrictEqual(
       actual,
-      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
+      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear], []),
     )
   })
 
@@ -81,7 +82,7 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
     )
     Assert.deepStrictEqual(
       actual,
-      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
+      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear], []),
     )
   })
 
@@ -96,7 +97,11 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
     )
     Assert.deepStrictEqual(
       actual,
-      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear]),
+      (
+        Ok(),
+        [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear],
+        [JSON.parseExn(`{"tag":"ResponseStatus","contents":"malformed"}`)],
+      ),
     )
   })
 })
