@@ -3,11 +3,14 @@ open Common
 type t =
   | SrcLoc(AgdaRange.t)
   | Hole(int)
+  // a web address, opened in the browser
+  | Url(string)
 
 let toString = x =>
   switch x {
   | SrcLoc(range) => AgdaRange.toString(range)
   | Hole(int) => "?" ++ string_of_int(int)
+  | Url(url) => url
   }
 
 let decode = {
@@ -16,6 +19,7 @@ let decode = {
     switch x {
     | "LinkRange" => Payload(AgdaRange.decode->map((. range) => SrcLoc(range)))
     | "LinkHole" => Payload(int->map((. index) => Hole(index)))
+    | "LinkUrl" => Payload(string->map((. url) => Url(url)))
     | tag => raise(DecodeError("[View.Link] Unknown constructor: " ++ tag))
     }
   })
@@ -27,6 +31,7 @@ let encode = {
     switch x {
     | SrcLoc(range) => Payload("LinkRange", AgdaRange.encode(range))
     | Hole(index) => Payload("LinkHole", int(index))
+    | Url(url) => Payload("LinkUrl", string(url))
     }
     , ...
   )
@@ -85,6 +90,7 @@ let make = (~target=SrcLoc(NoRange), ~jump=false, ~hover=false, ~className=[], ~
   | SrcLoc(Range(_, [])) =>
     None
   | Hole(index) => Some(Hole(index))
+  | Url(url) => Some(Url(url))
   | SrcLoc(range) => Some(SrcLoc(range))
   }
 
