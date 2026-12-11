@@ -13,9 +13,31 @@
 // Text covered by an annotation with a `url` becomes a `Link.Url` to that
 // address, and text covered by an annotation with a definition site becomes a
 // `Link.Definition` to it. Where several such annotations cover a character,
-// the first one wins.
+// the first one wins. A warning-documentation `url` gets its anchor's case
+// back from the text it covers, as a workaround for Agda before 2.10 (see
+// `restoreAnchorCase`).
 //
 // NOTE: no `vscode` imports here, this module may run in the view.
+
+// WORKAROUND for agda/agda#9007: Agda before 2.10 lowercases the anchor of
+// warning-documentation URLs (`#cmdoption-arg-unreachableclauses` for the
+// page's `#cmdoption-arg-UnreachableClauses`), and anchors are case-sensitive.
+// The annotation covers the warning name in its own case, so the anchor is
+// rebuilt from `text` when the two match ignoring case; any other URL is kept.
+// Remove this once Agda 2.10 is the oldest supported version.
+let restoreAnchorCase = (url, text) => {
+  let marker = "#cmdoption-arg-"
+  switch String.indexOf(url, marker) {
+  | -1 => url
+  | index =>
+    let anchor = String.sliceToEnd(url, ~start=index + String.length(marker))
+    if String.toLowerCase(anchor) == String.toLowerCase(text) {
+      String.slice(url, ~start=0, ~end=index) ++ marker ++ text
+    } else {
+      url
+    }
+  }
+}
 
 // the last element satisfying `f`
 let findLast = (xs, f) => {
@@ -73,7 +95,8 @@ module Aligner = {
           "agda-aspect-" ++ Highlighting__AgdaAspect.toAgdaName(aspect)
         )
       let target = switch (annotation.url, annotation.source) {
-      | (Some(url), _) => Some(Link.Url(url))
+      | (Some(url), _) =>
+        Some(Link.Url(restoreAnchorCase(url, String.slice(raw, ~start, ~end))))
       | (None, Some((file, offset))) =>
         Some(Link.Definition(Parser.Filepath.toString(file), offset))
       | (None, None) => None
