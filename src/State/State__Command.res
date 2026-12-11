@@ -532,7 +532,8 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       | Hole(index) =>
         Editor.focus(state.document)
         Goals.setCursorByIndex(state.goals, state.editor, index)
-      | Url(_) => ()
+      | Url(url) =>
+        let _ = await VSCode.Env.openExternal(VSCode.Uri.parse(url))
       }
     }
   | Escape =>
