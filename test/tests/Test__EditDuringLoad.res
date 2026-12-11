@@ -395,6 +395,7 @@ describe("edit during an in-flight load", () => {
         isTokenBased: false,
         note: None,
         source: None,
+        url: None,
       }
       Tokens.insertTokens(ctx.state.tokens, ctx.state.editor, [probe])
 
