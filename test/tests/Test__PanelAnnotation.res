@@ -304,4 +304,39 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       ],
     )
   })
+
+  it("(n) should restore the case of a documentation anchor Agda lowercases before 2.10 (agda/agda#9007)", () => {
+    let raw = "warning: -W[no]UnreachableClauses"
+    // what Agda 2.9.0 sends: the anchor in lowercase, covering the warning name in its own case
+    let url: Token.t<Token.agdaOffset> = {
+      start: 15,
+      end: 33,
+      aspects: [],
+      isTokenBased: false,
+      note: None,
+      source: None,
+      url: Some(
+        "https://agda.readthedocs.io/en/v2.9.0/tools/command-line-options.html#cmdoption-arg-unreachableclauses",
+      ),
+    }
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, [url]),
+      [
+        Item.Unlabeled(
+          RichText.RichText([
+            text("warning: -W[no]", []),
+            RichText.Inline.Link(
+              Link.Url(
+                "https://agda.readthedocs.io/en/v2.9.0/tools/command-line-options.html#cmdoption-arg-UnreachableClauses",
+              ),
+              [text("UnreachableClauses", [])],
+              [],
+            ),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
