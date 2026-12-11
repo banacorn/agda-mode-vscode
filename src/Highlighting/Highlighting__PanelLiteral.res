@@ -24,6 +24,24 @@ let fromAnnotations = (raw, annotations: array<Token.t<Token.agdaOffset>>) => {
   ))
 }
 
+// the UTF-16 ranges of the string and char literals in `raw`, for when Agda sends no annotations.
+// The char alternative comes first, so that `'"'` does not open a string. `\x22` is `"`,
+// which a regex with the `u` flag cannot escape.
+let scan = raw => {
+  let regex = %re("/'(?:\\'|\\[^']+|[^'\\])'|\x22(?:[^\x22\\]|\\.)*\x22/gu")
+  let ranges = []
+  let continue = ref(true)
+  while continue.contents {
+    switch RegExp.exec(regex, raw) {
+    | Some(result) =>
+      let start = RegExp.Result.index(result)
+      ranges->Array.push((start, start + String.length(RegExp.Result.fullMatch(result))))
+    | None => continue := false
+    }
+  }
+  ranges
+}
+
 // replaces `?` and `:` inside the ranges
 let mask = (raw, ranges: array<(int, int)>) => {
   let chars = Array.fromInitializer(~length=String.length(raw), i => String.charAt(raw, i))
@@ -82,5 +100,6 @@ let parse = (
     // unmasking would change these characters too
     parser(raw)
   } else {
-    parser(mask(raw, fromAnnotations(raw, annotations)))->Array.map(unmask)
+    let ranges = annotations == [] ? scan(raw) : fromAnnotations(raw, annotations)
+    parser(mask(raw, ranges))->Array.map(unmask)
   }
