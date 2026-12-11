@@ -124,16 +124,25 @@ module ALSResponse = {
     open JsonCombinators.Json.Decode
     Util.Decode.sum(x =>
       switch x {
+      // ALS v11 and older send the bare payload, later ALS sends [payload, target]
       | "ResponseHighlightingInfoDirect" =>
         Payload(
-          Token.decodeResponseHighlightingInfoDirect->map(((
-            keepHighlighting,
-            infos,
-          )) => ResponseNonLast(Response.HighlightingInfoDirect(keepHighlighting, infos))),
+          oneOf([
+            pair(Token.decodeResponseHighlightingInfoDirect, option(string))->map(((
+              payload,
+              _target,
+            )) => payload),
+            Token.decodeResponseHighlightingInfoDirect,
+          ])->map(((keepHighlighting, infos)) => ResponseNonLast(
+            Response.HighlightingInfoDirect(keepHighlighting, infos),
+          )),
         )
       | "ResponseHighlightingInfoIndirect" =>
         Payload(
-          string->map(filePath => ResponseNonLast(Response.HighlightingInfoIndirectJSON(filePath))),
+          oneOf([
+            pair(string, option(string))->map(((filePath, _target)) => filePath),
+            string,
+          ])->map(filePath => ResponseNonLast(Response.HighlightingInfoIndirectJSON(filePath))),
         )
       | "ResponseDisplayInfo" =>
         Payload(
