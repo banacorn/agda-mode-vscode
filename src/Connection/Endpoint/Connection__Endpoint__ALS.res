@@ -242,7 +242,12 @@ module type Module = {
   ) => promise<result<t, Error.t>>
   let destroy: t => promise<result<unit, Error.t>>
   // messaging
-  let sendRequest: (t, string, Response.t => promise<unit>) => promise<result<unit, Error.t>>
+  let sendRequest: (
+    t,
+    string,
+    Response.t => promise<unit>,
+    JSON.t => unit,
+  ) => promise<result<unit, Error.t>>
   // properties
   let getIPCMethod: t => Connection__Transport.t
 }
@@ -299,7 +304,7 @@ module Module: Module = {
     | exception Exn.Error(exn) => Error(Error.ConnectionError(exn))
     }
 
-  let sendRequest = async (self, request, handler) => {
+  let sendRequest = async (self, request, handler, _onDrop) => {
     let handler = response => handler(response)
 
     let scheduler = Scheduler.make()

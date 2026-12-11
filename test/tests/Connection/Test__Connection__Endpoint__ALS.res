@@ -48,8 +48,11 @@ let run = async (reply, responses) => {
     method: Connection__Transport.ViaPipe("mock-als-path", []),
   }
   let handled = []
-  let result = await Connection__Endpoint__ALS.sendRequest(conn, "cmd", async response =>
-    handled->Array.push(response)
+  let result = await Connection__Endpoint__ALS.sendRequest(
+    conn,
+    "cmd",
+    async response => handled->Array.push(response),
+    _ => (),
   )
   (result, handled)
 }
