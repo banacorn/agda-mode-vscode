@@ -3,6 +3,12 @@ open Test__Util
 
 @module("node:fs/promises") external mkdtemp: string => promise<string> = "mkdtemp"
 @module("node:fs/promises") external symlink: (string, string) => promise<unit> = "symlink"
+// `vscode.env`, whose `openExternal` a test can replace: VS Code freezes it only outside extension tests
+type env
+@module("vscode") external env: env = "env"
+@get external getOpenExternal: env => VSCode.Uri.t => promise<bool> = "openExternal"
+@set external setOpenExternal: (env, VSCode.Uri.t => promise<bool>) => unit = "openExternal"
+
 external toContentProvider: {"provideTextDocumentContent": VSCode.Uri.t => string} => VSCode.TextDocumentContentProvider.t =
   "%identity"
 
@@ -420,5 +426,25 @@ describe("EventFromView.JumpToTarget", () => {
     await jump(ctx, Link.SrcLoc(Range(Some(Path.asset("JumpToTargetFar.agda")), [interval(302, 1, 7)])))
 
     Assert.deepStrictEqual(await waitUntilVisible(), true)
+  })
+
+  Async.it("should open a Url link's address externally", async () => {
+    let ctx = await AgdaMode.makeAndLoad(filename)
+    let opened = []
+    let original = getOpenExternal(env)
+    setOpenExternal(env, uri => {
+      opened->Array.push(uri->VSCode.Uri.toString)
+      Promise.resolve(true)
+    })
+    try {
+      await jump(ctx, Link.Url("https://agda.readthedocs.io/en/v2.9.0/"))
+      setOpenExternal(env, original)
+    } catch {
+    | exn =>
+      setOpenExternal(env, original)
+      raise(exn)
+    }
+
+    Assert.deepStrictEqual(opened, ["https://agda.readthedocs.io/en/v2.9.0/"])
   })
 })
