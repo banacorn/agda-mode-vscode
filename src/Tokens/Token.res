@@ -44,6 +44,15 @@ let toString = self =>
   ") " ++
   toStringWithoutOffsets(self)
 
+// the address after Agda 2.9's `url` aspect, as in `(url "https://…")`
+let urlOf = (aspects: Parser.SExpression.t): option<string> => {
+  let atoms = Parser.SExpression.flatten(aspects)
+  switch atoms->Array.indexOf("url") {
+  | -1 => None
+  | i => atoms[i + 1]
+  }
+}
+
 // Parse token from SExpression, with `aspect` parsing each aspect name (`None` drops it)
 let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): option<
   t<agdaOffset>,
@@ -64,7 +73,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
               isTokenBased: false, // NOTE: fix this
               note: None, // NOTE: fix this
               source: Some((Parser.Filepath.make(filepath), index)),
-              url: None,
+              url: urlOf(aspects),
             },
           )
         )
@@ -79,7 +88,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
-          url: None,
+          url: urlOf(aspects),
         })
       )
     | [A(start'), A(end'), aspects, _] =>
@@ -91,7 +100,7 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
           isTokenBased: false, // NOTE: fix this
           note: None, // NOTE: fix this
           source: None,
-          url: None,
+          url: urlOf(aspects),
         })
       )
     | _ => None
