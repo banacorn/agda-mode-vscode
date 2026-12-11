@@ -10,6 +10,9 @@
 // (`tokenTypes[0]`), so that their CSS rules do not compete. The aspects with
 // no token type are all used.
 //
+// Text covered by an annotation with a `url` becomes a `Link.Url` to that
+// address. Where several such annotations cover a character, the first one wins.
+//
 // NOTE: no `vscode` imports here, this module may run in the view.
 
 // the last element satisfying `f`
@@ -36,12 +39,15 @@ module Aligner = {
     raw: string,
     // the classes of the annotations covering each UTF-16 code unit of `raw`
     classes: array<array<string>>,
+    // the link target of each UTF-16 code unit of `raw`, if any
+    targets: array<option<Link.t>>,
     mutable cursor: int,
   }
 
   let make = (raw, annotations: array<Token.t<Token.agdaOffset>>) => {
     let length = String.length(raw)
     let classes = Array.fromInitializer(~length, _ => [])
+    let targets: array<option<Link.t>> = Array.fromInitializer(~length, _ => None)
     let converter = Agda.OffsetConverter.make(raw)
     annotations->Array.forEach(annotation => {
       let start = Agda.OffsetConverter.convert(converter, annotation.start)
@@ -64,6 +70,7 @@ module Aligner = {
         aspects->Array.map(aspect =>
           "agda-aspect-" ++ Highlighting__AgdaAspect.toAgdaName(aspect)
         )
+      let target = annotation.url->Option.map(url => Link.Url(url))
       for i in start to end - 1 {
         switch classes[i] {
         | Some(existing) =>
@@ -74,9 +81,13 @@ module Aligner = {
           )
         | None => ()
         }
+        // `targets[i]` would nest the option, so read the slot directly
+        if i >= 0 && i < length && Array.getUnsafe(targets, i) == None && target != None {
+          targets[i] = target
+        }
       }
     })
-    {raw, classes, cursor: 0}
+    {raw, classes, targets, cursor: 0}
   }
 
   let charAt = (self, i) => String.charAt(self.raw, i)
@@ -167,33 +178,41 @@ module Aligner = {
     result.contents
   }
 
-  // splits `s` into text pieces of equal classes, given its characters' raw positions
+  // splits `s` into text pieces of equal classes and link target, given its characters' raw positions
   let tag = (self, s, classNames, positions: array<int>) => {
-    let pieces: array<(string, array<string>)> = []
+    let pieces: array<(string, array<string>, option<Link.t>)> = []
     positions->Array.forEachWithIndex((position, i) => {
       let classes = self.classes[position]->Option.getOr([])
+      // `targets[position]` would nest the option; positions come from matching `raw`
+      let target = Array.getUnsafe(self.targets, position)
       let c = String.charAt(s, i)
       switch pieces->Array.pop {
-      | Some((text, last)) if last == classes => pieces->Array.push((text ++ c, last))
+      | Some((text, last, lastTarget)) if last == classes && lastTarget == target =>
+        pieces->Array.push((text ++ c, last, lastTarget))
       | Some(previous) =>
         pieces->Array.push(previous)
-        pieces->Array.push((c, classes))
-      | None => pieces->Array.push((c, classes))
+        pieces->Array.push((c, classes, target))
+      | None => pieces->Array.push((c, classes, target))
       }
     })
-    pieces->Array.map(((text, classes)) => (text, Array.concat(classNames, classes)))
+    pieces->Array.map(((text, classes, target)) => (
+      text,
+      Array.concat(classNames, classes),
+      target,
+    ))
   }
 
-  // joins adjacent pieces of equal classes
-  let merge = (pieces: array<(string, array<string>)>) => {
+  // joins adjacent pieces of equal classes and link target
+  let merge = (pieces: array<(string, array<string>, option<Link.t>)>) => {
     let merged = []
-    pieces->Array.forEach(((text, classes)) =>
+    pieces->Array.forEach(((text, classes, target)) =>
       switch merged->Array.pop {
-      | Some((previous, last)) if last == classes => merged->Array.push((previous ++ text, last))
+      | Some((previous, last, lastTarget)) if last == classes && lastTarget == target =>
+        merged->Array.push((previous ++ text, last, lastTarget))
       | Some(previous) =>
         merged->Array.push(previous)
-        merged->Array.push((text, classes))
-      | None => merged->Array.push((text, classes))
+        merged->Array.push((text, classes, target))
+      | None => merged->Array.push((text, classes, target))
       }
     )
     merged
@@ -210,7 +229,7 @@ module Aligner = {
     if !isWhitespace(String.charAt(s, 0)) {
       self->skipWhitespace
     }
-    let untagged = s => [(s, classNames)]
+    let untagged = s => [(s, classNames, None)]
     let pieces = switch self->matchWhole(s, self.cursor) {
     // (a) a whole match at the cursor
     | Some((positions, after)) =>
@@ -268,7 +287,15 @@ module Aligner = {
       }
     }
     switch pieces {
-    | Some(pieces) => pieces->merge->Array.map(((s, cs)) => RichText.Inline.Text(s, cs))
+    | Some(pieces) =>
+      pieces
+      ->merge
+      ->Array.map(((s, cs, target)) =>
+        switch target {
+        | Some(target) => RichText.Inline.Link(target, [RichText.Inline.Text(s, cs)], [])
+        | None => RichText.Inline.Text(s, cs)
+        }
+      )
     | None => [RichText.Inline.Text(s, classNames)]
     }
   }
