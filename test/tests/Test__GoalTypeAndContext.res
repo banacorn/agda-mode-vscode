@@ -104,6 +104,30 @@ describe("agda-mode.goal-type-and-context panel", () => {
 
     let text = (s, classNames) => RichText.Inline.Text(s, classNames)
     if await AgdaMode.versionGTE("agda", "2.9.0") {
+      // `≡` links to its definition in Agda's own library, whose path differs
+      // between machines, so compare that file by its name
+      let rec basename = (x: RichText.Inline.t): RichText.Inline.t =>
+        switch x {
+        | Link(Definition(path, offset), xs, classNames) =>
+          Link(Definition(NodeJs.Path.basename(path), offset), xs->Array.map(basename), classNames)
+        | Link(target, xs, classNames) => Link(target, xs->Array.map(basename), classNames)
+        | Horz(xss) => Horz(xss->Array.map(xs => xs->Array.map(basename)))
+        | Vert(xss) => Vert(xss->Array.map(xs => xs->Array.map(basename)))
+        | Parn(xs) => Parn(xs->Array.map(basename))
+        | PrHz(xss) => PrHz(xss->Array.map(xs => xs->Array.map(basename)))
+        | Text(_) | Icon(_) | Hole(_) => x
+        }
+      let basenames = (RichText.RichText(xs)) => RichText.RichText(xs->Array.map(basename))
+      let body = body->Option.map(items =>
+        items->Array.map(item =>
+          switch item {
+          | Item.Labeled(label, style, text, raw, range) =>
+            Item.Labeled(label, style, basenames(text), raw, range)
+          | Unlabeled(text, raw, range) => Unlabeled(basenames(text), raw, range)
+          | Header(_) => item
+          }
+        )
+      )
       Assert.deepStrictEqual(
         body,
         Some([
@@ -113,7 +137,11 @@ describe("agda-mode.goal-type-and-context panel", () => {
             RichText.RichText([
               text(`"?0"`, ["agda-aspect-string"]),
               text(" ", []),
-              text("≡", ["agda-aspect-function"]),
+              RichText.Inline.Link(
+                Link.Definition("Equality.agda", 167),
+                [text("≡", ["agda-aspect-function"])],
+                [],
+              ),
               text(" ", []),
               text(`"?0"`, ["agda-aspect-string"]),
             ]),
