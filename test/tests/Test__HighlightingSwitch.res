@@ -1,9 +1,9 @@
 open Mocha
 open Test__Util
 
-// `agdaMode.highlighting.enabled`: when `false`, agda-mode paints no semantic
-// tokens, while go-to-definition keeps working. Toggling it takes effect
-// without reloading.
+// `agdaMode.highlighting.enabled`: when `false`, agda-mode paints neither
+// semantic tokens nor decorations, while goals and go-to-definition keep
+// working. Toggling it takes effect without reloading.
 //
 //   AGDA_TEST_GLOB="Test__HighlightingSwitch.bs.js" npm test
 
@@ -60,6 +60,106 @@ let locationLinkToString: VSCode.LocationLink.t => string = %raw(`link => {
   return uri.fsPath + " " + range.start.line + ":" + range.start.character + "-" + range.end.line + ":" + range.end.character;
 }`)
 
+// VS Code cannot read decorations back, so this records what agda-mode applies.
+//
+// `TextEditor` objects are frozen by VS Code, so their `setDecorations` cannot
+// be replaced. Instead, every editor `vscode.window` hands out (the active and
+// visible editors, and the ones `showTextDocument` returns) is replaced with
+// one that records the ranges given to `setDecorations` before passing them on.
+// Each decoration type is labelled by its options; a disposed type is dropped,
+// as VS Code removes its decorations from the screen.
+module Decorations = {
+  type t
+
+  let install: unit => t = %raw(`function () {
+    const vscode = require("vscode");
+    const window = vscode.window;
+
+    const colorOf = color => typeof color === "string" ? color : color.id;
+    const labelOf = options =>
+      options.after && options.after.contentText !== undefined
+        ? "overlay " + options.after.contentText
+        : options.backgroundColor !== undefined
+        ? "background " + colorOf(options.backgroundColor)
+        : options.color !== undefined
+        ? "text " + colorOf(options.color)
+        : "other";
+    const rangeToString = range =>
+      range.start.line + ":" + range.start.character + "-" + range.end.line + ":" + range.end.character;
+
+    const labels = new Map(); // decoration type key -> label
+    const applied = new Map(); // decoration type key -> ranges on screen
+
+    const originalCreate = window.createTextEditorDecorationType;
+    window.createTextEditorDecorationType = options => {
+      const handle = originalCreate.call(window, options);
+      labels.set(handle.key, labelOf(options));
+      return {
+        key: handle.key,
+        dispose: () => {
+          applied.delete(handle.key);
+          handle.dispose();
+        },
+      };
+    };
+
+    const wrappers = new WeakMap();
+    const wrap = editor => {
+      if (editor === undefined) return editor;
+      let wrapper = wrappers.get(editor);
+      if (wrapper === undefined) {
+        wrapper = Object.create(editor, {
+          setDecorations: {
+            value: (decorationType, ranges) => {
+              if (ranges.length === 0) {
+                applied.delete(decorationType.key);
+              } else {
+                applied.set(
+                  decorationType.key,
+                  ranges.map(range => rangeToString(range.range || range)),
+                );
+              }
+              return editor.setDecorations(decorationType, ranges);
+            },
+          },
+        });
+        wrappers.set(editor, wrapper);
+      }
+      return wrapper;
+    };
+
+    const activeDescriptor = Object.getOwnPropertyDescriptor(window, "activeTextEditor");
+    const visibleDescriptor = Object.getOwnPropertyDescriptor(window, "visibleTextEditors");
+    Object.defineProperty(window, "activeTextEditor", {
+      configurable: true,
+      enumerable: true,
+      get: () => wrap(activeDescriptor.get.call(window)),
+    });
+    Object.defineProperty(window, "visibleTextEditors", {
+      configurable: true,
+      enumerable: true,
+      get: () => visibleDescriptor.get.call(window).map(wrap),
+    });
+    const originalShow = window.showTextDocument;
+    window.showTextDocument = (...args) => originalShow.apply(window, args).then(wrap);
+
+    return {
+      // (label, ranges) of every decoration type with ranges on screen
+      snapshot: () =>
+        Array.from(applied.entries()).map(([key, ranges]) => [labels.get(key) || "unknown", ranges]),
+      restore: () => {
+        window.createTextEditorDecorationType = originalCreate;
+        Object.defineProperty(window, "activeTextEditor", activeDescriptor);
+        Object.defineProperty(window, "visibleTextEditors", visibleDescriptor);
+        window.showTextDocument = originalShow;
+      },
+    };
+  }`)
+
+  @send external snapshot: t => array<(string, array<string>)> = "snapshot"
+  @send external restore: t => unit = "restore"
+}
+
 // Sets `agdaMode.highlighting.enabled` (`None` removes it, back to the default),
 // and waits until the extension has seen the change
 let setEnabled = async value => {
@@ -94,13 +194,17 @@ describe("agdaMode.highlighting.enabled", () => {
 
   let asset = "HighlightingSwitch.agda"
   let fileContent = ref("")
+  let decorations: ref<option<Decorations.t>> = ref(None)
   let ctx: ref<option<AgdaMode.t>> = ref(None)
 
   Async.beforeEach(async () => {
     fileContent := (await File.read(Path.asset(asset)))
+    decorations := Some(Decorations.install())
   })
 
   Async.afterEach(async () => {
+    decorations.contents->Option.forEach(Decorations.restore)
+    decorations := None
     switch ctx.contents {
     | None => ()
     | Some(loaded) => await AgdaMode.quit(loaded)
@@ -157,6 +261,22 @@ describe("agdaMode.highlighting.enabled", () => {
       type_,
     ))
 
+  let sorted = xs =>
+    xs->Array.toSorted((a, b) =>
+      String.compare(JSON.stringifyAny(a)->Option.getOr(""), JSON.stringifyAny(b)->Option.getOr(""))
+    )
+  // the decorations on screen, as (label, ranges)
+  let readDecorations = () => decorations.contents->Option.mapOr([], Decorations.snapshot)->sorted
+
+  // the goal `{! !}` on line 10, painted by `Goals` whatever the setting
+  let goalDecorations = [
+    ("background editor.selectionHighlightBackground", ["10:10-10:15"]),
+    ("overlay 0", ["10:13-10:13"]),
+  ]
+  // the decorations of Agda's highlighting: the unsolved meta `_` of `three = _`
+  let highlightingAsLoaded = [("background agdaMode.unsolvedMeta", ["13:8-13:9"])]
+  let decorationsAsLoaded = sorted([...highlightingAsLoaded, ...goalDecorations])
+
   // `suc` in `one = suc zero` leads to its declaration `suc  : ℕ → ℕ`
   let definitionOfSuc = async () =>
     (await executeDefinitionProvider(uri(), VSCode.Position.make(7, 6)))->Array.map(
@@ -207,6 +327,56 @@ describe("agdaMode.highlighting.enabled", () => {
       await setEnabled(Some(true))
       let after = await readSemanticTokens(uri())
       Assert.deepStrictEqual((before, after), ([], tokensAfterInsertingLine))
+    },
+  )
+
+  Async.it("should paint decorations when enabled (the default)", async () => {
+    let _ = await load()
+    Assert.deepStrictEqual(readDecorations(), decorationsAsLoaded)
+  })
+
+  Async.it("should paint no decorations but the goals when disabled before loading", async () => {
+    await setEnabled(Some(false))
+    let _ = await load()
+    Assert.deepStrictEqual(readDecorations(), goalDecorations)
+  })
+
+  Async.it("should erase decorations when disabled after loading", async () => {
+    let _ = await load()
+    let before = readDecorations()
+    await setEnabled(Some(false))
+    let after = readDecorations()
+    Assert.deepStrictEqual((before, after), (decorationsAsLoaded, goalDecorations))
+  })
+
+  Async.it("should repaint decorations when enabled after loading", async () => {
+    await setEnabled(Some(false))
+    let _ = await load()
+    let before = readDecorations()
+    await setEnabled(Some(true))
+    let after = readDecorations()
+    Assert.deepStrictEqual((before, after), (goalDecorations, decorationsAsLoaded))
+  })
+
+  Async.it(
+    "should repaint decorations at the edited positions when enabled after editing",
+    async () => {
+      await setEnabled(Some(false))
+      let loaded = await load()
+      await insertLineBeforeData(loaded)
+      // Goals does not set its decorations again after an edit (VS Code moves
+      // them itself), so the recorder would only see where they were set before
+      let readHighlighting = () =>
+        readDecorations()->Array.filter(((label, _)) =>
+          !(goalDecorations->Array.some(((goalLabel, _)) => goalLabel == label))
+        )
+      let before = readHighlighting()
+      await setEnabled(Some(true))
+      let after = readHighlighting()
+      Assert.deepStrictEqual(
+        (before, after),
+        ([], [("background agdaMode.unsolvedMeta", ["14:8-14:9"])]),
+      )
     },
   )
 })
