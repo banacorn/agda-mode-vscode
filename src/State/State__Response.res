@@ -368,11 +368,11 @@ let rec handle = async (
     //   await State__View.Panel.display(state, Success(string_of_int(size) ++ " goals solved"), [])
     // }
     | DisplayInfo(info, annotations) => await DisplayInfo.handle(state, info, annotations)
-    | RunningInfo(1, message, _) =>
+    | RunningInfo(1, message, annotations) =>
       await State__View.Panel.displayInAppendMode(
         state,
         Plain("Type-checking"),
-        [Item.plainText(message)],
+        Highlighting__PanelAnnotation.applyToText(message, annotations),
       )
     | RunningInfo(verbosity, message, annotations) =>
       state.runningInfoLog->Array.push((verbosity, message, annotations))->ignore
