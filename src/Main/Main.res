@@ -420,11 +420,20 @@ let activateWithoutContext = (
     ) {
       // VS Code re-requests the semantic tokens, which the provider answers per the setting
       semanticTokensEventEmitter->Editor.Provider.Mock.EventEmitter.fire()
+      // erase and repaint in every visible editor of each loaded file, not only
+      // `state.editor`: the file may be open in several split editors.
       // `applyDecorations` only paints when highlighting is enabled
       Registry.getAll()->Array.forEach(entry =>
         entry.state->Option.forEach(state => {
-          Tokens.removeDecorations(state.tokens, state.editor)
-          Tokens.applyDecorations(state.tokens, state.editor)
+          let uri = state.document->VSCode.TextDocument.uri->VSCode.Uri.toString
+          VSCode.Window.visibleTextEditors
+          ->Array.filter(editor =>
+            editor->VSCode.TextEditor.document->VSCode.TextDocument.uri->VSCode.Uri.toString == uri
+          )
+          ->Array.forEach(editor => {
+            Tokens.removeDecorations(state.tokens, editor)
+            Tokens.applyDecorations(state.tokens, editor)
+          })
         })
       )
     }
