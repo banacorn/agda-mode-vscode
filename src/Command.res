@@ -175,6 +175,7 @@ let names: array<(t, string)> = [
   (ComputeNormalForm(DefaultCompute), "compute-normal-form[DefaultCompute]"),
   (ComputeNormalForm(IgnoreAbstract), "compute-normal-form[IgnoreAbstract]"),
   (ComputeNormalForm(UseShowInstance), "compute-normal-form[UseShowInstance]"),
+  (ComputeNormalForm(HeadCompute), "compute-normal-form[HeadCompute]"),
   (WhyInScope, "why-in-scope"),
   (SwitchAgdaVersion, "switch-agda-version"),
   (Escape, "escape"),
