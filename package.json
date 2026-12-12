@@ -913,6 +913,11 @@
 				"category": "Agda"
 			},
 			{
+				"command": "agda-mode.compute-normal-form[HeadCompute]",
+				"title": "Compute head normal form",
+				"category": "Agda"
+			},
+			{
 				"command": "agda-mode.why-in-scope",
 				"title": "Why in scope",
 				"category": "Agda"
@@ -1396,6 +1401,12 @@
 				"command": "agda-mode.compute-normal-form[UseShowInstance]",
 				"key": "ctrl+u ctrl+u ctrl+c ctrl+n",
 				"mac": "ctrl+u ctrl+u ctrl+c ctrl+n",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/"
+			},
+			{
+				"command": "agda-mode.compute-normal-form[HeadCompute]",
+				"key": "ctrl+u ctrl+u ctrl+u ctrl+c ctrl+n",
+				"mac": "ctrl+u ctrl+u ctrl+u ctrl+c ctrl+n",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/"
 			},
 			{
