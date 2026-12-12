@@ -37,10 +37,16 @@ module Module: {
       }
   }
 
-  // FileName-Entry Registry
+  // URI-Entry Registry
+  //
+  // Keyed by the document's URI, not its `fileName`: a copy of a file opened under another
+  // scheme, such as the `git:` side of a diff, shares the file's `fileName`, and must never
+  // reach the file's state (#458).
   let dict: Dict.t<Entry.t> = Dict.make()
 
-  let get = document => dict->Dict.get(document->VSCode.TextDocument.fileName)
+  let key = document => document->VSCode.TextDocument.uri->VSCode.Uri.toString
+
+  let get = document => dict->Dict.get(key(document))
   let getAll = () => dict->Dict.valuesToArray
 
   // Adds an instantiated State to the Registry
@@ -49,25 +55,25 @@ module Module: {
     | None =>
       // entry not found, create a new one
       let entry = Entry.make(Some(state))
-      dict->Dict.set(document->VSCode.TextDocument.fileName, entry)
+      dict->Dict.set(key(document), entry)
     | Some(entry) =>
       switch entry.state {
       | Some(state) => entry.state = Some(state) // update the state
       | None =>
         let newEntry = Entry.make(Some(state))
-        dict->Dict.set(document->VSCode.TextDocument.fileName, newEntry)
+        dict->Dict.set(key(document), newEntry)
       }
     }
   }
 
   // Removes the entry (but without triggering State.destroy() )
-  let remove = document => Dict.delete(dict, document->VSCode.TextDocument.fileName)
+  let remove = document => Dict.delete(dict, key(document))
 
-  let removeAndDestroyPrim = async filepath => {
-    switch Dict.get(dict, filepath) {
+  let removeAndDestroyPrim = async key => {
+    switch Dict.get(dict, key) {
     | None => ()
     | Some(entry) =>
-      Dict.delete(dict, filepath)
+      Dict.delete(dict, key)
       switch entry.state {
       | None => ()
       | Some(state) =>
@@ -76,13 +82,13 @@ module Module: {
     }
   }
 
-  let removeAndDestroy = document => removeAndDestroyPrim(document->VSCode.TextDocument.fileName)
+  let removeAndDestroy = document => removeAndDestroyPrim(key(document))
 
   let removeAndDestroyAll = async () => {
     let _ =
       await dict
       ->Dict.keysToArray
-      ->Array.map(filepath => () => removeAndDestroyPrim(filepath))
+      ->Array.map(key => () => removeAndDestroyPrim(key))
       ->Util.Promise_.oneByOne
   }
 
@@ -97,7 +103,7 @@ module Module: {
     | None =>
       // entry not found, create a new one
       let entry = Entry.make(None)
-      dict->Dict.set(document->VSCode.TextDocument.fileName, entry)
+      dict->Dict.set(key(document), entry)
       let tokens = await entry.semanticTokens->Resource.get
       tokens
     }
