@@ -727,7 +727,7 @@ let filteredResponse = response =>
   | CompleteHighlightingAndMakePromptReappear => false
   // status & running info
   | Status(_, _, _) => false
-  | RunningInfo(_, _) => false
+  | RunningInfo(_, _, _) => false
   | _ => true
   }
 

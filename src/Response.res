@@ -146,7 +146,8 @@ type t =
   | DisplayInfo(DisplayInfo.t, array<Token.t<Token.agdaOffset>>)
   | ClearRunningInfo
   // agda2-verbose
-  | RunningInfo(int, string)
+  // the annotations Agda 2.9+ appends, as in DisplayInfo
+  | RunningInfo(int, string, array<Token.t<Token.agdaOffset>>)
   | // agda2-highlight-clear
   ClearHighlighting
   | // agda2-abort-done
@@ -183,7 +184,7 @@ let toString = x =>
     "SolveAll " ++ solutions->Util.Pretty.array(((i, s)) => string_of_int(i) ++ (" " ++ s))
   | DisplayInfo(info, _annotations) => "DisplayInfo " ++ DisplayInfo.toString(info)
   | ClearRunningInfo => "ClearRunningInfo"
-  | RunningInfo(int, string) => "RunningInfo " ++ (string_of_int(int) ++ (" " ++ string))
+  | RunningInfo(int, string, _annotations) => "RunningInfo " ++ (string_of_int(int) ++ (" " ++ string))
   | ClearHighlighting => "ClearHighlighting"
   | DoneAborting => "DoneAborting"
   | DoneExiting => "DoneExiting"
@@ -289,7 +290,7 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
         switch xs[3] {
         | Some(A("t")) =>
           switch xs[2] {
-          | Some(A(message)) => Ok(RunningInfo(1, message))
+          | Some(A(message)) => Ok(RunningInfo(1, message, []))
           | _ => err(11)
           }
         | _ => Ok(ClearRunningInfo)
@@ -314,7 +315,7 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
       }
     | Some(A("agda2-verbose")) =>
       switch xs[1] {
-      | Some(A(message)) => Ok(RunningInfo(2, message))
+      | Some(A(message)) => Ok(RunningInfo(2, message, []))
       | _ => err(13)
       }
     // NOTE: now there are 2 kinds of "agda2-highlight-clear", "TokenBased" and "NotOnlyTokenBased"

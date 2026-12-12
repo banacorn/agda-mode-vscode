@@ -368,15 +368,15 @@ let rec handle = async (
     //   await State__View.Panel.display(state, Success(string_of_int(size) ++ " goals solved"), [])
     // }
     | DisplayInfo(info, annotations) => await DisplayInfo.handle(state, info, annotations)
-    | RunningInfo(1, message) =>
+    | RunningInfo(1, message, _) =>
       await State__View.Panel.displayInAppendMode(
         state,
         Plain("Type-checking"),
         [Item.plainText(message)],
       )
-    | RunningInfo(verbosity, message) =>
-      state.runningInfoLog->Array.push((verbosity, message))->ignore
-      await State__View.DebugBuffer.displayInAppendMode([(verbosity, message)])
+    | RunningInfo(verbosity, message, annotations) =>
+      state.runningInfoLog->Array.push((verbosity, message, annotations))->ignore
+      await State__View.DebugBuffer.displayInAppendMode([(verbosity, message, annotations)])
     | CompleteHighlightingAndMakePromptReappear =>
       // apply decoration before handling Last Responses
       await Tokens.readTempFiles(state.tokens, state.editor)

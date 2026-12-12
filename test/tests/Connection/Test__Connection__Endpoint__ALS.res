@@ -71,7 +71,7 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
     )
     Assert.deepStrictEqual(
       actual,
-      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear], []),
+      (Ok(), [Response.RunningInfo(1, "x", []), Response.CompleteHighlightingAndMakePromptReappear], []),
     )
   })
 
@@ -82,7 +82,7 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
     )
     Assert.deepStrictEqual(
       actual,
-      (Ok(), [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear], []),
+      (Ok(), [Response.RunningInfo(1, "x", []), Response.CompleteHighlightingAndMakePromptReappear], []),
     )
   })
 
@@ -99,7 +99,7 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
       actual,
       (
         Ok(),
-        [Response.RunningInfo(1, "x"), Response.CompleteHighlightingAndMakePromptReappear],
+        [Response.RunningInfo(1, "x", []), Response.CompleteHighlightingAndMakePromptReappear],
         [JSON.parseExn(`{"tag":"ResponseStatus","contents":"malformed"}`)],
       ),
     )
