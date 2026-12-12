@@ -120,6 +120,8 @@ module type DebugBuffer = {
   let reveal: State.t => promise<unit>
   // restore panel content after the corresponding editor was activated
   let restore: State.t => promise<unit>
+  // CSS for the `agda-aspect-*` classes
+  let setTokenStyles: string => promise<unit>
 }
 
 module DebugBuffer: DebugBuffer = {
@@ -146,11 +148,20 @@ module DebugBuffer: DebugBuffer = {
     sendEvent(Append(header, render(msgs)))
   }
 
+  let setTokenStyles = css => sendEvent(SetTokenStyles(css))
+
+  // the panel's token styles, then the running-info log
+  let restore = async (state: State.t) => {
+    switch state.panelCache.tokenStyles {
+    | Some(css) => await setTokenStyles(css)
+    | None => ()
+    }
+    await display(state.runningInfoLog)
+  }
+
   let reveal = (state: State.t) =>
     Singleton.DebugBuffer.get()->Option.mapOr(Promise.resolve(), debugBuffer => {
       WebviewPanel.reveal(debugBuffer)
-      display(state.runningInfoLog)
+      restore(state)
     })
-
-  let restore = (state: State.t) => display(state.runningInfoLog)
 }

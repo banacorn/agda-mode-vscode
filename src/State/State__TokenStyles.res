@@ -143,7 +143,8 @@ let resolve = async () =>
 let latest = ref(0)
 
 // Resolves the CSS once and, if no later refresh has started meanwhile, sends
-// it to every State in the Registry, plus `state` if it's not among them.
+// it to every State in the Registry, plus `state` if it's not among them, and
+// to the debug buffer.
 let refresh = async (state: option<State.t>) => {
   latest := latest.contents + 1
   let generation = latest.contents
@@ -156,5 +157,6 @@ let refresh = async (state: option<State.t>) => {
     | _ => states
     }
     let _ = await states->Array.map(state => State__View.Panel.setTokenStyles(state, css))->Promise.all
+    await State__View.DebugBuffer.setTokenStyles(css)
   }
 }
