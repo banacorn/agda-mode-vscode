@@ -400,3 +400,9 @@ let apply = (
     let aligner = Aligner.make(raw, annotations)
     items->Array.map(item => aligner->Aligner.item(item))
   }
+
+// the items for Agda's text `raw` shown as is, such as running info in the
+// panel and the debug buffer. The annotations are not used yet.
+let applyToText = (raw: string, _annotations: array<Token.t<Token.agdaOffset>>): array<Item.t> => [
+  Item.plainText(raw),
+]

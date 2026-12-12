@@ -132,21 +132,18 @@ module DebugBuffer: DebugBuffer = {
       x->WebviewPanel.sendEvent(event)
     )
 
+  let render = msgs =>
+    msgs->Array.flatMap(((_, msg, annotations)) =>
+      Highlighting__PanelAnnotation.applyToText(msg, annotations)
+    )
+
   let display = msgs => {
     let header = View.Header.Plain("Agda Debug Buffer")
-    let body = msgs->Array.map(((_, msg, _)) => {
-      let body = RichText.string(msg)
-      Item.Unlabeled(body, None, None)
-    })
-    sendEvent(Display(header, body))
+    sendEvent(Display(header, render(msgs)))
   }
   let displayInAppendMode = msgs => {
     let header = View.Header.Plain("Agda Debug Buffer")
-    let body = msgs->Array.map(((_, msg, _)) => {
-      let body = RichText.string(msg)
-      Item.Unlabeled(body, None, None)
-    })
-    sendEvent(Append(header, body))
+    sendEvent(Append(header, render(msgs)))
   }
 
   let reveal = (state: State.t) =>
