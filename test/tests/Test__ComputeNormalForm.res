@@ -68,5 +68,22 @@ describe("agda-mode.compute-normal-form", () => {
       let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
       Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S (Z + S Z)"), [])])
     })
+
+    Async.it("should register the agda-mode.compute-normal-form[HeadCompute] command", async () => {
+      let _ = await AgdaMode.makeAndLoad(filename)
+      let commands =
+        (await VSCode.Commands.getCommands(Some(true)))
+        ->Array.filter(command => command->String.startsWith("agda-mode.compute-normal-form["))
+        ->Array.toSorted(String.compare)
+      Assert.deepStrictEqual(
+        commands,
+        [
+          "agda-mode.compute-normal-form[DefaultCompute]",
+          "agda-mode.compute-normal-form[HeadCompute]",
+          "agda-mode.compute-normal-form[IgnoreAbstract]",
+          "agda-mode.compute-normal-form[UseShowInstance]",
+        ],
+      )
+    })
   })
 })
