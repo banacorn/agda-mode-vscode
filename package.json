@@ -62,7 +62,7 @@
 		"rescript-vscode": "github:banacorn/rescript-vscode#v0.0.39",
 		"rescript-webapi": ">=0.2.0",
 		"untildify": "^4.0.0",
-		"unzipper": "^0.10.11",
+		"unzipper": "^0.12.5",
 		"vscode-languageclient": "^8.0.0"
 	},
 	"contributes": {
