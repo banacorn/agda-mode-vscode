@@ -12,10 +12,21 @@ let isAgda = (document): bool =>
 let isLiveShareGuest = document =>
   document->VSCode.TextDocument.uri->VSCode.Uri.scheme == "vsls"
 
+// a read-only copy of a file, such as the `git:` side of a diff or the `showModifications:` side
+// of Compare with Saved: it has the file's `fileName`, but it is not the file Agda reads (#458)
+let isReadOnlyCopy = document =>
+  FS.isWritableFileSystem(document->VSCode.TextDocument.uri) != Ok(true)
+
+// a document that agda-mode leaves alone, even though it shares its `fileName`, and so its
+// Registry key, with a file that may be loaded
+let isIgnored = document => isLiveShareGuest(document) || isReadOnlyCopy(document)
+
 // the message to show instead of running an Agda command on this document, if it's refused
 let refuseCommand = document =>
   if isLiveShareGuest(document) {
     Some("Agda commands are not available to a Live Share guest. Ask the host to run them.")
+  } else if isReadOnlyCopy(document) {
+    Some("Agda commands are not available on a read-only copy of a file. Run them on the file itself.")
   } else {
     None
   }
@@ -49,7 +60,7 @@ module ExtensionEvents: {
   //  1. the triggered command has prefix "agda-mode."
   //  2. there's an active text edtior
   //  3. the active text editor is an Agda file
-  //  4. the command is not refused on that file (e.g. opened by a Live Share guest)
+  //  4. the command is not refused on that file (e.g. opened by a Live Share guest, or a read-only copy)
   let onTriggerCommand = callback => {
     Command.names->Array.map(((command, name)) =>
       VSCode.Commands.registerCommand("agda-mode." ++ name, () => {
@@ -74,8 +85,8 @@ module ExtensionEvents: {
 
   let registerDefinitionProvider = () => {
     Editor.Provider.registerDefinitionProvider((document, position) =>
-      // a Live Share guest's document shares its fileName with the host's, and so its Registry key
-      switch isLiveShareGuest(document)
+      // an ignored document shares its fileName with the file's, and so its Registry key
+      switch isIgnored(document)
         ? None
         : Registry.get(document)->Option.flatMap(entry => entry.state) {
       | None => None
@@ -95,7 +106,7 @@ module ExtensionEvents: {
 
     let provideDocumentSemanticTokens = (document, _cancel) =>
       // return before `Registry.requestSemanticTokens`, which would create a Registry entry
-      if isLiveShareGuest(document) {
+      if isIgnored(document) {
         None
       } else {
         Registry.requestSemanticTokens(document)
@@ -347,8 +358,8 @@ let activateWithoutContext = (
   ExtensionEvents.onOpenEditor(editor => {
     let document = editor->VSCode.TextEditor.document
 
-    // filter out ".agda.git" files, and documents of a Live Share guest
-    if isAgda(document) && !isLiveShareGuest(document) {
+    // filter out ".agda.git" files, documents of a Live Share guest, and read-only copies
+    if isAgda(document) && !isIgnored(document) {
       Registry.get(document)
       ->Option.flatMap(entry => entry.state)
       ->Option.forEach(state => {
@@ -399,7 +410,7 @@ let activateWithoutContext = (
 
   // on close editor
   ExtensionEvents.onCloseDocument(document => {
-    if isAgda(document) && !isLiveShareGuest(document) {
+    if isAgda(document) && !isIgnored(document) {
       Registry.removeAndDestroy(document)->ignore
       finalize(false)->ignore
     }
@@ -408,8 +419,8 @@ let activateWithoutContext = (
   // on selection change
   ExtensionEvents.onSelectionChange(event => {
     let document = event->VSCode.TextEditorSelectionChangeEvent.textEditor->VSCode.TextEditor.document
-    // a Live Share guest's document shares its fileName with the host's, and so its Registry key
-    let state = isLiveShareGuest(document)
+    // an ignored document shares its fileName with the file's, and so its Registry key
+    let state = isIgnored(document)
       ? None
       : Registry.get(document)->Option.flatMap(entry => entry.state)
     switch state {
@@ -429,8 +440,8 @@ let activateWithoutContext = (
   // on document change
   ExtensionEvents.onDocumentChange(event => {
     let eventDocument = VSCode.TextDocumentChangeEvent.document(event)
-    // a Live Share guest's document shares its fileName with the host's, and so its Registry key
-    let state = isLiveShareGuest(eventDocument)
+    // an ignored document shares its fileName with the file's, and so its Registry key
+    let state = isIgnored(eventDocument)
       ? None
       : Registry.get(eventDocument)->Option.flatMap(entry => entry.state)
     switch state {
