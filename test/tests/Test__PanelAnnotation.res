@@ -339,4 +339,28 @@ describe("Highlighting__PanelAnnotation.apply", () => {
       ],
     )
   })
+
+  it("(o) should tag and link running info shown as plain text", () => {
+    // what Agda 2.9.0 sends for `debugPrint` (`Running.agda` in problems.md #3)
+    let raw = "N"
+    // `Filepath.make` uses the platform's separators, so this is `\a\Running.agda` on Windows
+    let file = Parser.Filepath.make("/a/Running.agda")
+    let annotations = [{...annotation(0, 1, Datatype), source: Some((file, 122))}]
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.applyToText(raw, annotations),
+      [
+        Item.Unlabeled(
+          RichText.RichText([
+            RichText.Inline.Link(
+              Link.Definition(Parser.Filepath.toString(file), 122),
+              [text("N", ["agda-aspect-datatype"])],
+              [],
+            ),
+          ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
