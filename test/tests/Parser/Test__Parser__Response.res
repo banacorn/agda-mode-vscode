@@ -169,6 +169,30 @@ describe("when parsing an agda2-info-action response", () => {
       ),
     )
   })
+
+  // what Agda 2.9.0 sends for `debugPrint` at verbosity 1 and 2 (`Running.agda`
+  // in problems.md #3), captured via `agda --interaction`, path shortened
+  it("should parse the annotations of running-info and agda2-verbose messages", () => {
+    let token: Token.t<Token.agdaOffset> = {
+      start: 0,
+      end: 1,
+      aspects: [Highlighting__AgdaAspect.Datatype],
+      isTokenBased: false,
+      note: None,
+      source: Some((Parser.Filepath.make("/a/Running.agda"), 122)),
+      url: None,
+    }
+    let runningInfo = "(agda2-info-action \"*Type-checking*\" \"N\" t '(0 1 (datatype) t nil (\"/a/Running.agda\" . 122)))"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(runningInfo)),
+      Ok(Response.RunningInfo(1, "N", [token])),
+    )
+    let verbose = "(agda2-verbose \"N\" '(0 1 (datatype) t nil (\"/a/Running.agda\" . 122)))"
+    Assert.deepStrictEqual(
+      Response.parse(parseSingle(verbose)),
+      Ok(Response.RunningInfo(2, "N", [token])),
+    )
+  })
 })
 
 describe("when parsing an agda2-status-action response", () => {
