@@ -242,17 +242,21 @@ describe("agdaMode.highlighting.enabled", () => {
     await File.write(Path.asset(asset), fileContent.contents)
   })
 
+  let uri = () => VSCode.Uri.file(Path.asset(asset))
+  // the asset's path as VS Code spells it: on Windows, `Uri.fsPath` lowercases the
+  // drive letter, which `Path.asset` uppercases
+  let assetPath = () => uri()->VSCode.Uri.fsPath
+
   let load = async () => {
     let loaded = await AgdaMode.makeAndLoad(asset)
     ctx := Some(loaded)
     loadedEditor :=
       VSCode.Window.visibleTextEditors->Array.find(editor =>
         editor->VSCode.TextEditor.document->VSCode.TextDocument.uri->VSCode.Uri.fsPath ==
-          Path.asset(asset)
+          assetPath()
       )
     loaded
   }
-  let uri = () => VSCode.Uri.file(Path.asset(asset))
 
   // what Agda's highlighting paints, as (line, character, length, token type)
   let tokensAsLoaded = [
@@ -352,7 +356,7 @@ describe("agdaMode.highlighting.enabled", () => {
       let _ = await load()
       Assert.deepStrictEqual(
         (await readSemanticTokens(uri()), await definitionOfSuc()),
-        ([], [Path.asset(asset) ++ " 4:2-4:2"]),
+        ([], [assetPath() ++ " 4:2-4:2"]),
       )
     },
   )
