@@ -420,6 +420,13 @@ let activateWithoutContext = (
     ) {
       // VS Code re-requests the semantic tokens, which the provider answers per the setting
       semanticTokensEventEmitter->Editor.Provider.Mock.EventEmitter.fire()
+      // `applyDecorations` only paints when highlighting is enabled
+      Registry.getAll()->Array.forEach(entry =>
+        entry.state->Option.forEach(state => {
+          Tokens.removeDecorations(state.tokens, state.editor)
+          Tokens.applyDecorations(state.tokens, state.editor)
+        })
+      )
     }
   )->subscribe
 
