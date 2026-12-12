@@ -258,6 +258,9 @@ module Highlighting = {
     | _ => true
     }
   }
+
+  // Whether to paint highlighting (semantic tokens and decorations) in the editor
+  let getEnabled = Config__Highlighting.getEnabled
 }
 
 // Backend

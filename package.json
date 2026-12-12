@@ -1530,6 +1530,12 @@
 					"scope": "machine-overridable",
 					"description": "How agda-mode receives highlighting information from Agda. Via either standard input/output or temporary files (which may require frequent disk access)."
 				},
+				"agdaMode.highlighting.enabled": {
+					"type": "boolean",
+					"default": true,
+					"scope": "machine-overridable",
+					"description": "Paint Agda's highlighting (semantic tokens and decorations) in the editor. When disabled, only the static grammar colors remain; goals, holes and go-to-definition keep working."
+				},
 				"agdaMode.backend": {
 					"type": "string",
 					"default": "GHC",
