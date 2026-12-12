@@ -50,4 +50,23 @@ describe("agda-mode.compute-normal-form", () => {
   // describe("UseShowInstance", () => {
   //   run(UseShowInstance)
   // })
+
+  // `S Z + S Z` has the head normal form `S (Z + S Z)`, unlike its normal form `S (S Z)`
+  describe("HeadCompute", () => {
+    let filename = "ComputeNormalForm.agda"
+    let fileContent = ref("")
+    Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
+    Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
+
+    Async.it("should be responded with the head normal form (global)", async () => {
+      let ctx = await AgdaMode.makeAndLoad(filename)
+      let responses =
+        await ctx.state->State__Connection.sendRequestAndCollectResponses(
+          Request.ComputeNormalFormGlobal(HeadCompute, "S Z + S Z"),
+        )
+
+      let filteredResponses = responses->Array.filter(filteredResponse)->Array.map(withoutAnnotations)
+      Assert.deepStrictEqual(filteredResponses, [DisplayInfo(NormalForm("S (Z + S Z)"), [])])
+    })
+  })
 })
