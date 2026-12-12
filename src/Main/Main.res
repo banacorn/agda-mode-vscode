@@ -27,6 +27,10 @@ let refuseCommand = document =>
     Some("Agda commands are not available to a Live Share guest. Ask the host to run them.")
   } else if isReadOnlyCopy(document) {
     Some("Agda commands are not available on a read-only copy of a file. Run them on the file itself.")
+  } else if Registry.isLoadedElsewhere(document) {
+    Some(
+      "Agda commands are not available on this copy, because the same file is already loaded. Run them on the loaded file.",
+    )
   } else {
     None
   }
