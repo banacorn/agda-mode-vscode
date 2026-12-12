@@ -269,8 +269,10 @@ describe("Read-only copies of a loaded file (#458)", () => {
     let ctx = await load()
     let stopCollecting = Log.collect(ctx.channels.log)
     let _ = await openHead(ctx)
+    // the panel opened by the Load may finish mounting only now, and that is not a rebind
     let dispatched = stopCollecting(~filter=log =>
       switch log {
+      | Log.CommandDispatched(EventFromView(Initialized)) => false
       | Log.CommandDispatched(_) => true
       | _ => false
       }
@@ -348,8 +350,10 @@ describe("Read-only copies of a loaded file (#458)", () => {
         Some(VSCode.TextDocumentShowOptions.make(~viewColumn=VSCode.ViewColumn.Three, ())),
       )
       await sleep(300)
+      // the panel opened by the Load may finish mounting only now, and that is not a rebind
       let dispatched = stopCollecting(~filter=log =>
         switch log {
+        | Log.CommandDispatched(EventFromView(Initialized)) => false
         | Log.CommandDispatched(_) => true
         | _ => false
         }
