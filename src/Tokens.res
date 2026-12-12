@@ -423,16 +423,18 @@ module Module: Module = {
     })
   }
 
-  // apply decorations to the editor
-  let applyDecorations = (self, editor) => {
-    // apply the decorations to the editor
-    self.decorations
-    ->Map.entries
-    ->Iterator.toArray
-    ->Array.forEach(((decoration, ranges)) => {
-      Editor.Decoration.apply(editor, decoration, ranges)
-    })
-  }
+  // apply decorations to the editor, unless highlighting is disabled
+  // (`decorations` is kept up to date either way, so that it can be re-applied
+  // when highlighting is enabled again)
+  let applyDecorations = (self, editor) =>
+    if Config__Highlighting.getEnabled() {
+      self.decorations
+      ->Map.entries
+      ->Iterator.toArray
+      ->Array.forEach(((decoration, ranges)) => {
+        Editor.Decoration.apply(editor, decoration, ranges)
+      })
+    }
 
   // Converts a list of Agda Aspects to a list of VSCode Tokens and decorations
   let convertFromAgdaAspects = xs => {
