@@ -94,6 +94,35 @@ let reloadsSameState = async (ctx: AgdaMode.t) => {
   }
 }
 
+module TextEncoder = {
+  type t
+  @new external make: unit => t = "TextEncoder"
+  @send external encode: (t, string) => Uint8Array.t = "encode"
+}
+@get external byteLength: Uint8Array.t => int = "byteLength"
+external toFileSystemProvider: {..} => VSCode.FileSystemProvider.t = "%identity"
+
+// serves every path under `scheme` as a writable file with this content
+// (pattern: `registerGuestFileSystem` in Test__LiveShare.res)
+let registerWritableFileSystem = (scheme, content) => {
+  let bytes = TextEncoder.make()->TextEncoder.encode(content)
+  VSCode.Workspace.registerFileSystemProvider(
+    scheme,
+    toFileSystemProvider({
+      "onDidChangeFile": _ => VSCode.Disposable.make(() => ()),
+      "watch": (_, _) => VSCode.Disposable.make(() => ()),
+      "stat": _ => {"type": 1, "ctime": 0, "mtime": 0, "size": byteLength(bytes)},
+      "readDirectory": _ => [],
+      "createDirectory": _ => (),
+      "readFile": _ => bytes,
+      "writeFile": (_, _, _) => (),
+      "delete": (_, _) => (),
+      "rename": (_, _, _) => (),
+    }),
+    None,
+  )
+}
+
 describe("Read-only copies of a loaded file (#458)", () => {
   This.timeout(OS.onUnix ? 20000 : 40000)
   let filename = "GotoDefinition.agda"
@@ -291,6 +320,87 @@ describe("Read-only copies of a loaded file (#458)", () => {
           None,
         ),
       )
+    })
+  })
+
+  // a copy with the same path on a writable file system passes the read-only guard,
+  // so only the Registry's key keeps it apart from the loaded file
+  describe("a writable copy", () => {
+    let writableScheme = "agda-mode-test-fs"
+
+    let openWritableCopy = async (ctx: AgdaMode.t) => {
+      let fileSystem = registerWritableFileSystem(
+        writableScheme,
+        ctx.state.document->VSCode.TextDocument.getText(None),
+      )
+      let copy = await VSCode.Workspace.openTextDocument(
+        VSCode.Uri.file(ctx.filepath)->VSCode.Uri.with_({scheme: writableScheme}),
+      )
+      (fileSystem, copy)
+    }
+
+    Async.it("should not rebind the loaded file's state when it becomes active", async () => {
+      let ctx = await load()
+      let (fileSystem, copy) = await openWritableCopy(ctx)
+      let stopCollecting = Log.collect(ctx.channels.log)
+      let _ = await VSCode.Window.showTextDocumentWithShowOptions(
+        copy,
+        Some(VSCode.TextDocumentShowOptions.make(~viewColumn=VSCode.ViewColumn.Three, ())),
+      )
+      await sleep(300)
+      let dispatched = stopCollecting(~filter=log =>
+        switch log {
+        | Log.CommandDispatched(_) => true
+        | _ => false
+        }
+      )
+      let sameState = await reloadsSameState(ctx)
+      await AgdaMode.quit(ctx)
+      fileSystem->VSCode.Disposable.dispose
+      Assert.deepStrictEqual((dispatched, sameState), ([], true))
+    })
+
+    Async.it("should keep the loaded file's state when it closes", async () => {
+      let ctx = await load()
+      let (fileSystem, copy) = await openWritableCopy(ctx)
+      let _ = await VSCode.Window.showTextDocumentWithShowOptions(
+        copy,
+        Some(VSCode.TextDocumentShowOptions.make(~viewColumn=VSCode.ViewColumn.Three, ())),
+      )
+      await sleep(300)
+      let stopCollecting = Log.collect(ctx.channels.log)
+      let closed = onceClosed(copy)
+      let _ = await VSCode.Commands.executeCommand0("workbench.action.revertAndCloseActiveEditor")
+      await evict()
+      await closed
+      let destroyed = destroyedLogs(stopCollecting())
+      let sameState = await reloadsSameState(ctx)
+      await AgdaMode.quit(ctx)
+      fileSystem->VSCode.Disposable.dispose
+      Assert.deepStrictEqual((destroyed, sameState), ([], true))
+    })
+
+    Async.it("should give no definitions anywhere on it", async () => {
+      let ctx = await load()
+      let (fileSystem, copy) = await openWritableCopy(ctx)
+      let positions = []
+      for line in 0 to copy->VSCode.TextDocument.lineCount - 1 {
+        let length = copy->VSCode.TextDocument.lineAt(line)->VSCode.TextLine.text->String.length
+        for char in 0 to length - 1 {
+          positions->Array.push(VSCode.Position.make(line, char))
+        }
+      }
+      let found = []
+      for i in 0 to Array.length(positions) - 1 {
+        let definitions = await executeDefinitionProvider(
+          copy->VSCode.TextDocument.uri,
+          positions[i]->Option.getExn,
+        )
+        found->Array.pushMany(definitions)
+      }
+      await AgdaMode.quit(ctx)
+      fileSystem->VSCode.Disposable.dispose
+      Assert.deepStrictEqual(found, [])
     })
   })
 })
