@@ -30,6 +30,7 @@ module Normalization = {
 module ComputeMode = {
   type t =
     | DefaultCompute
+    | HeadCompute
     | IgnoreAbstract
     | UseShowInstance
 
@@ -37,6 +38,7 @@ module ComputeMode = {
   let encode = x =>
     switch x {
     | DefaultCompute => "DefaultCompute"
+    | HeadCompute => "HeadCompute"
     | IgnoreAbstract => "IgnoreAbstract"
     | UseShowInstance => "UseShowInstance"
     }
@@ -282,6 +284,7 @@ let toString = x =>
   | ComputeNormalForm(DefaultCompute) => "Compute normal form (DefaultCompute)"
   | ComputeNormalForm(IgnoreAbstract) => "Compute normal form (IgnoreAbstract)"
   | ComputeNormalForm(UseShowInstance) => "Compute normal form (UseShowInstance)"
+  | ComputeNormalForm(HeadCompute) => "Compute normal form (HeadCompute)"
   | WhyInScope => "Why in scope"
   | SwitchAgdaVersion => "Switch to a different Agda version"
   | EventFromView(event) => "Event from the view (" ++ View.EventFromView.toString(event) ++ ")"
