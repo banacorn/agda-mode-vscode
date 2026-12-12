@@ -64,7 +64,7 @@ describe("when parsing a response containing an escaped string value", () => {
       // wire: (agda2-info-action "*Type-checking*" "x\\ny" t)
       let wire = "(agda2-info-action \"*Type-checking*\" \"x\\\\ny\" t)"
       let actual = Response.parse(parseSingle(wire))
-      let expected = Ok(Response.RunningInfo(1, "x\\ny"))
+      let expected = Ok(Response.RunningInfo(1, "x\\ny", []))
       Assert.deepStrictEqual(actual, expected)
     },
   )
@@ -75,7 +75,7 @@ describe("when parsing a response containing an escaped string value", () => {
       // wire: (agda2-verbose "x\\ny")
       let wire = "(agda2-verbose \"x\\\\ny\")"
       let actual = Response.parse(parseSingle(wire))
-      let expected = Ok(Response.RunningInfo(2, "x\\ny"))
+      let expected = Ok(Response.RunningInfo(2, "x\\ny", []))
       Assert.deepStrictEqual(actual, expected)
     },
   )

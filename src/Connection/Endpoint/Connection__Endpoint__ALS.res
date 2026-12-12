@@ -180,7 +180,7 @@ module ALSResponse = {
       | "ResponseRunningInfo" =>
         Payload(
           pair(int, string)->map(((verbosity, info)) => ResponseNonLast(
-            Response.RunningInfo(verbosity, info),
+            Response.RunningInfo(verbosity, info, []),
           )),
         )
       | "ResponseClearHighlightingTokenBased" =>

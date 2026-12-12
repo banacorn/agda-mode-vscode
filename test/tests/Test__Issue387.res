@@ -152,7 +152,7 @@ describe("issue #387: Quit while Agda is busy", () => {
     let (checking, resolveChecking, _) = Util.Promise_.pending()
     let unsubscribe = channels.responseHandled->Chan.on(response =>
       switch response {
-      | Response.RunningInfo(_, _) => resolveChecking()
+      | Response.RunningInfo(_, _, _) => resolveChecking()
       | _ => ()
       }
     )

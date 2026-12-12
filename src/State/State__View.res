@@ -115,8 +115,8 @@ module type DebugBuffer = {
   let destroy: unit => unit
   // all of the following methods will not have any effect if the singleton does not exist
   // let reveal: state => promise<unit>
-  let display: array<(int, string)> => promise<unit>
-  let displayInAppendMode: array<(int, string)> => promise<unit>
+  let display: array<(int, string, array<Token.t<Token.agdaOffset>>)> => promise<unit>
+  let displayInAppendMode: array<(int, string, array<Token.t<Token.agdaOffset>>)> => promise<unit>
   let reveal: State.t => promise<unit>
   // restore panel content after the corresponding editor was activated
   let restore: State.t => promise<unit>
@@ -134,7 +134,7 @@ module DebugBuffer: DebugBuffer = {
 
   let display = msgs => {
     let header = View.Header.Plain("Agda Debug Buffer")
-    let body = msgs->Array.map(((_, msg)) => {
+    let body = msgs->Array.map(((_, msg, _)) => {
       let body = RichText.string(msg)
       Item.Unlabeled(body, None, None)
     })
@@ -142,7 +142,7 @@ module DebugBuffer: DebugBuffer = {
   }
   let displayInAppendMode = msgs => {
     let header = View.Header.Plain("Agda Debug Buffer")
-    let body = msgs->Array.map(((_, msg)) => {
+    let body = msgs->Array.map(((_, msg, _)) => {
       let body = RichText.string(msg)
       Item.Unlabeled(body, None, None)
     })

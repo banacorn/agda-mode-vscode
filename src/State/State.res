@@ -66,7 +66,7 @@ type t = {
   mutable document: VSCode.TextDocument.t,
   // view
   panelCache: ViewCache.t,
-  mutable runningInfoLog: array<(int, string)>,
+  mutable runningInfoLog: array<(int, string, array<Token.t<Token.agdaOffset>>)>,
   // mutable goals: array<Goal.t>,
   tokens: Tokens.t,
   goals: Goals.t,
