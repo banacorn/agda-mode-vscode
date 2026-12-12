@@ -196,6 +196,15 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
   switch xs {
   | A(_) => err(0)
   | L(xs) =>
+    // the highlighting annotations Agda 2.9+ appends from position `start` on.
+    // `Token.parse` subtracts 1 from file offsets, which are 1-based;
+    // these offsets are 0-based, so add the 1 back.
+    let annotationsFrom = start =>
+      xs
+      ->Array.sliceToEnd(~start)
+      // drop aspect names agda-mode does not know, such as Agda 2.9's `url`
+      ->Array.filterMap(x => Token.parseWith(~aspect=Highlighting__AgdaAspect.parseKnown, x))
+      ->Array.map(token => {...token, start: token.start + 1, end: token.end + 1})
     switch xs[0] {
     | Some(A("agda2-highlight-add-annotations")) =>
       let annotations = Token.parseDirectHighlightings(xs)
@@ -290,7 +299,7 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
         switch xs[3] {
         | Some(A("t")) =>
           switch xs[2] {
-          | Some(A(message)) => Ok(RunningInfo(1, message, []))
+          | Some(A(message)) => Ok(RunningInfo(1, message, annotationsFrom(4)))
           | _ => err(11)
           }
         | _ => Ok(ClearRunningInfo)
@@ -299,23 +308,13 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
         switch DisplayInfo.parse(xs->Array.sliceToEnd(~start=1)) {
         | Some(info) =>
           // Agda 2.9+ appends highlighting annotations after the append flag.
-          // `Token.parse` subtracts 1 from file offsets, which are 1-based;
-          // these offsets are 0-based, so add the 1 back.
-          let annotations =
-            xs
-            ->Array.sliceToEnd(~start=4)
-            // drop aspect names agda-mode does not know, such as Agda 2.9's `url`
-            ->Array.filterMap(x =>
-              Token.parseWith(~aspect=Highlighting__AgdaAspect.parseKnown, x)
-            )
-            ->Array.map(token => {...token, start: token.start + 1, end: token.end + 1})
-          Ok(DisplayInfo(info, annotations))
+          Ok(DisplayInfo(info, annotationsFrom(4)))
         | None => err(12)
         }
       }
     | Some(A("agda2-verbose")) =>
       switch xs[1] {
-      | Some(A(message)) => Ok(RunningInfo(2, message, []))
+      | Some(A(message)) => Ok(RunningInfo(2, message, annotationsFrom(2)))
       | _ => err(13)
       }
     // NOTE: now there are 2 kinds of "agda2-highlight-clear", "TokenBased" and "NotOnlyTokenBased"
