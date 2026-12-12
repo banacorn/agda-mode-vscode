@@ -113,7 +113,14 @@ module ExtensionEvents: {
       if isIgnored(document) {
         None
       } else {
-        Registry.requestSemanticTokens(document)
+        // when highlighting is disabled, answer with no tokens right away,
+        // instead of waiting for the file to be loaded
+        let tokens = if Config.Highlighting.getEnabled() {
+          Registry.requestSemanticTokens(document)
+        } else {
+          Promise.resolve([])
+        }
+        tokens
         ->Promise.thenResolve(tokens => {
           open Editor.Provider.Mock
 
@@ -123,6 +130,8 @@ module ExtensionEvents: {
           )
           let builder = SemanticTokensBuilder.makeWithLegend(semanticTokensLegend)
 
+          // highlighting may have been disabled while waiting for the tokens
+          let tokens = Config.Highlighting.getEnabled() ? tokens : []
           tokens->Array.forEach(({range, type_, modifiers}) => {
             SemanticTokensBuilder.pushLegend(
               builder,
@@ -400,6 +409,19 @@ let activateWithoutContext = (
       }
     }
   })->subscribe
+
+  // paint or erase the highlighting when `agdaMode.highlighting.enabled` changes
+  VSCode.Workspace.onDidChangeConfiguration((event: VSCode.ConfigurationChangeEvent.t) =>
+    if (
+      event->VSCode.ConfigurationChangeEvent.affectsConfiguration(
+        "agdaMode.highlighting.enabled",
+        #Others(None),
+      )
+    ) {
+      // VS Code re-requests the semantic tokens, which the provider answers per the setting
+      semanticTokensEventEmitter->Editor.Provider.Mock.EventEmitter.fire()
+    }
+  )->subscribe
 
   // recolor the panel's Agda names when the theme or the color settings change
   VSCode.Window.onDidChangeActiveColorTheme(_ =>
