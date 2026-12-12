@@ -65,9 +65,10 @@ let locationLinkToString: VSCode.LocationLink.t => string = %raw(`link => {
 // `TextEditor` objects are frozen by VS Code, so their `setDecorations` cannot
 // be replaced. Instead, every editor `vscode.window` hands out (the active and
 // visible editors, and the ones `showTextDocument` returns) is replaced with
-// one that records the ranges given to `setDecorations` before passing them on.
-// Each decoration type is labelled by its options; a disposed type is dropped,
-// as VS Code removes its decorations from the screen.
+// one that records the ranges given to `setDecorations`, per editor, before
+// passing them on. (Per editor, not per column: the panel and the editor groups
+// other tests leave behind decide which column a file lands in.) Each decoration type is labelled by its options; a
+// disposed type is dropped, as VS Code removes its decorations from the screen.
 module Decorations = {
   type t
 
@@ -88,7 +89,11 @@ module Decorations = {
       range.start.line + ":" + range.start.character + "-" + range.end.line + ":" + range.end.character;
 
     const labels = new Map(); // decoration type key -> label
-    const applied = new Map(); // decoration type key -> ranges on screen
+    const applied = new Map(); // real editor -> (decoration type key -> ranges on screen)
+    const appliedIn = editor => {
+      if (!applied.has(editor)) applied.set(editor, new Map());
+      return applied.get(editor);
+    };
 
     const originalCreate = window.createTextEditorDecorationType;
     window.createTextEditorDecorationType = options => {
@@ -97,13 +102,14 @@ module Decorations = {
       return {
         key: handle.key,
         dispose: () => {
-          applied.delete(handle.key);
+          applied.forEach(inEditor => inEditor.delete(handle.key));
           handle.dispose();
         },
       };
     };
 
-    const wrappers = new WeakMap();
+    const wrappers = new WeakMap(); // real editor -> wrapper
+    const reals = new WeakMap(); // wrapper -> real editor
     const wrap = editor => {
       if (editor === undefined) return editor;
       let wrapper = wrappers.get(editor);
@@ -111,10 +117,11 @@ module Decorations = {
         wrapper = Object.create(editor, {
           setDecorations: {
             value: (decorationType, ranges) => {
+              const inEditor = appliedIn(editor);
               if (ranges.length === 0) {
-                applied.delete(decorationType.key);
+                inEditor.delete(decorationType.key);
               } else {
-                applied.set(
+                inEditor.set(
                   decorationType.key,
                   ranges.map(range => rangeToString(range.range || range)),
                 );
@@ -124,6 +131,7 @@ module Decorations = {
           },
         });
         wrappers.set(editor, wrapper);
+        reals.set(wrapper, editor);
       }
       return wrapper;
     };
@@ -144,9 +152,12 @@ module Decorations = {
     window.showTextDocument = (...args) => originalShow.apply(window, args).then(wrap);
 
     return {
-      // (label, ranges) of every decoration type with ranges on screen
-      snapshot: () =>
-        Array.from(applied.entries()).map(([key, ranges]) => [labels.get(key) || "unknown", ranges]),
+      // (label, ranges) of every decoration type with ranges on screen in the editor
+      snapshot: editor =>
+        Array.from(appliedIn(reals.get(editor) || editor).entries()).map(([key, ranges]) => [
+          labels.get(key) || "unknown",
+          ranges,
+        ]),
       restore: () => {
         window.createTextEditorDecorationType = originalCreate;
         Object.defineProperty(window, "activeTextEditor", activeDescriptor);
@@ -156,7 +167,7 @@ module Decorations = {
     };
   }`)
 
-  @send external snapshot: t => array<(string, array<string>)> = "snapshot"
+  @send external snapshot: (t, VSCode.TextEditor.t) => array<(string, array<string>)> = "snapshot"
   @send external restore: t => unit = "restore"
 }
 
@@ -196,6 +207,10 @@ describe("agdaMode.highlighting.enabled", () => {
   let fileContent = ref("")
   let decorations: ref<option<Decorations.t>> = ref(None)
   let ctx: ref<option<AgdaMode.t>> = ref(None)
+  // the editor the file was loaded in
+  let loadedEditor: ref<option<VSCode.TextEditor.t>> = ref(None)
+  // the second editor of the file, opened beside the first
+  let besideEditor: ref<option<VSCode.TextEditor.t>> = ref(None)
 
   Async.beforeEach(async () => {
     fileContent := (await File.read(Path.asset(asset)))
@@ -205,6 +220,19 @@ describe("agdaMode.highlighting.enabled", () => {
   Async.afterEach(async () => {
     decorations.contents->Option.forEach(Decorations.restore)
     decorations := None
+    switch besideEditor.contents {
+    | None => ()
+    | Some(editor) =>
+      // close the second editor; the document stays open in the first, so there is no save prompt
+      let _ = await VSCode.Window.showTextDocument(
+        editor->VSCode.TextEditor.document,
+        ~column=?editor->VSCode.TextEditor.viewColumn,
+        (),
+      )
+      let _ = await VSCode.Commands.executeCommand0("workbench.action.closeActiveEditor")
+    }
+    besideEditor := None
+    loadedEditor := None
     switch ctx.contents {
     | None => ()
     | Some(loaded) => await AgdaMode.quit(loaded)
@@ -217,6 +245,11 @@ describe("agdaMode.highlighting.enabled", () => {
   let load = async () => {
     let loaded = await AgdaMode.makeAndLoad(asset)
     ctx := Some(loaded)
+    loadedEditor :=
+      VSCode.Window.visibleTextEditors->Array.find(editor =>
+        editor->VSCode.TextEditor.document->VSCode.TextDocument.uri->VSCode.Uri.fsPath ==
+          Path.asset(asset)
+      )
     loaded
   }
   let uri = () => VSCode.Uri.file(Path.asset(asset))
@@ -265,8 +298,14 @@ describe("agdaMode.highlighting.enabled", () => {
     xs->Array.toSorted((a, b) =>
       String.compare(JSON.stringifyAny(a)->Option.getOr(""), JSON.stringifyAny(b)->Option.getOr(""))
     )
-  // the decorations on screen, as (label, ranges)
-  let readDecorations = () => decorations.contents->Option.mapOr([], Decorations.snapshot)->sorted
+  // the decorations on screen in an editor, as (label, ranges)
+  let readDecorationsIn = editor =>
+    switch (decorations.contents, editor) {
+    | (Some(recorder), Some(editor)) => recorder->Decorations.snapshot(editor)->sorted
+    | _ => []
+    }
+  // in the editor the file was loaded in
+  let readDecorations = () => readDecorationsIn(loadedEditor.contents)
 
   // the goal `{! !}` on line 10, painted by `Goals` whatever the setting
   let goalDecorations = [
@@ -276,6 +315,24 @@ describe("agdaMode.highlighting.enabled", () => {
   // the decorations of Agda's highlighting: the unsolved meta `_` of `three = _`
   let highlightingAsLoaded = [("background agdaMode.unsolvedMeta", ["13:8-13:9"])]
   let decorationsAsLoaded = sorted([...highlightingAsLoaded, ...goalDecorations])
+  // only the decorations of Agda's highlighting, without the goals'
+  let withoutGoals = decorations =>
+    decorations->Array.filter(((label, _)) =>
+      !(goalDecorations->Array.some(((goalLabel, _)) => goalLabel == label))
+    )
+
+  // opens the loaded file in a second editor, beside the first, and waits
+  // until agda-mode has refreshed the file for that editor
+  let openBeside = async (loaded: AgdaMode.t) => {
+    let refreshed = Log.on(loaded.channels.log, log => log == Log.CommandDispatched(Refresh))
+    let editor = await VSCode.Window.showTextDocument(
+      loaded.state.document,
+      ~column=VSCode.ViewColumn.Beside,
+      (),
+    )
+    besideEditor := Some(editor)
+    await refreshed
+  }
 
   // `suc` in `one = suc zero` leads to its declaration `suc  : ℕ → ℕ`
   let definitionOfSuc = async () =>
@@ -366,10 +423,7 @@ describe("agdaMode.highlighting.enabled", () => {
       await insertLineBeforeData(loaded)
       // Goals does not set its decorations again after an edit (VS Code moves
       // them itself), so the recorder would only see where they were set before
-      let readHighlighting = () =>
-        readDecorations()->Array.filter(((label, _)) =>
-          !(goalDecorations->Array.some(((goalLabel, _)) => goalLabel == label))
-        )
+      let readHighlighting = () => readDecorations()->withoutGoals
       let before = readHighlighting()
       await setEnabled(Some(true))
       let after = readHighlighting()
@@ -379,4 +433,25 @@ describe("agdaMode.highlighting.enabled", () => {
       )
     },
   )
+
+  // both editors of the file, without the goals' decorations
+  let readHighlightingInBoth = () => (
+    readDecorationsIn(loadedEditor.contents)->withoutGoals,
+    readDecorationsIn(besideEditor.contents)->withoutGoals,
+  )
+
+  Async.it("should erase decorations in every editor of the file when disabled", async () => {
+    let loaded = await load()
+    await openBeside(loaded)
+    await setEnabled(Some(false))
+    Assert.deepStrictEqual(readHighlightingInBoth(), ([], []))
+  })
+
+  Async.it("should repaint decorations in every editor of the file when enabled", async () => {
+    await setEnabled(Some(false))
+    let loaded = await load()
+    await openBeside(loaded)
+    await setEnabled(Some(true))
+    Assert.deepStrictEqual(readHighlightingInBoth(), (highlightingAsLoaded, highlightingAsLoaded))
+  })
 })
