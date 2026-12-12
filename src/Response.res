@@ -91,6 +91,7 @@ module DisplayInfo = {
       | Some(A("*Auto*")) => Some(Auto(payload))
       | Some(A("*Time*")) => Some(Time(payload))
       | Some(A("*Normal Form*")) => Some(NormalForm(payload))
+      | Some(A("*Head Normal Form*")) => Some(NormalForm(payload))
       | Some(A("*Search About*")) => Some(SearchAbout(payload))
       | Some(A("*Inferred Type*")) => Some(InferredType(payload))
       | Some(A("*Current Goal*")) => Some(CurrentGoal(payload))
