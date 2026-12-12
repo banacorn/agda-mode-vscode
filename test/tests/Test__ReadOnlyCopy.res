@@ -402,5 +402,52 @@ describe("Read-only copies of a loaded file (#458)", () => {
       fileSystem->VSCode.Disposable.dispose
       Assert.deepStrictEqual(found, [])
     })
+
+    // a second State for the copy would share the file's `id`, and Quit on it would
+    // release the connection the file still uses (review of #460)
+    Async.it("should refuse commands while the file is loaded", async () => {
+      let ctx = await load()
+      let (fileSystem, copy) = await openWritableCopy(ctx)
+      let _ = await VSCode.Window.showTextDocumentWithShowOptions(
+        copy,
+        Some(VSCode.TextDocumentShowOptions.make(~viewColumn=VSCode.ViewColumn.Three, ())),
+      )
+      await sleep(300)
+      let stopCollecting = Log.collect(ctx.channels.log)
+      let load' = (await executeCommand("agda-mode.load"))->Option.map(_ => ())
+      let quit = (await executeCommand("agda-mode.quit"))->Option.map(_ => ())
+      await sleep(300)
+      let logs = stopCollecting()
+      let requests = logs->Array.filter(log =>
+        switch log {
+        | Log.RequestSent(_) => true
+        | _ => false
+        }
+      )
+      let destroyed = destroyedLogs(logs)
+      // the file's next Load reuses its connection
+      let stopCollecting = Log.collect(ctx.channels.log)
+      let sameState = await reloadsSameState(ctx)
+      let activation = stopCollecting(~filter=log =>
+        switch log {
+        | Log.Connection(Log.Connection.ActivationFlow(ExistingConnectionReused))
+        | Log.Connection(Log.Connection.ActivationFlow(FreshEstablishStarted)) => true
+        | _ => false
+        }
+      )->Array.map(Log.toString)
+      await AgdaMode.quit(ctx)
+      fileSystem->VSCode.Disposable.dispose
+      Assert.deepStrictEqual(
+        (load', quit, requests, destroyed, sameState, activation),
+        (
+          None,
+          None,
+          [],
+          [],
+          true,
+          [Log.toString(Log.Connection(Log.Connection.ActivationFlow(ExistingConnectionReused)))],
+        ),
+      )
+    })
   })
 })

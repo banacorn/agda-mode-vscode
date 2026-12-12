@@ -13,6 +13,8 @@ module Module: {
   let removeAndDestroy: VSCode.TextDocument.t => promise<unit>
   let removeAndDestroyAll: unit => promise<unit>
   let isEmpty: unit => bool
+  // whether another document with the same `fileName` already has a State
+  let isLoadedElsewhere: VSCode.TextDocument.t => bool
 
   let requestSemanticTokens: VSCode.TextDocument.t => promise<array<Highlighting__SemanticToken.t>>
 } = {
@@ -93,6 +95,19 @@ module Module: {
   }
 
   let isEmpty = () => Dict.keysToArray(dict)->Array.length == 0
+
+  // A copy of a file under another scheme has its own key, but its State would share the
+  // file's `id`, and with it the file's connection; so only one of them may have a State.
+  let isLoadedElsewhere = document =>
+    dict
+    ->Dict.toArray
+    ->Array.some(((key', entry)) =>
+      key' != key(document) &&
+        switch entry.state {
+        | Some(state) => state.id == document->VSCode.TextDocument.fileName
+        | None => false
+        }
+    )
 
   // Requesting Semantic Tokens
   let requestSemanticTokens = async document => {
