@@ -83,6 +83,8 @@ let showFile = async (state: State.t, fileName): option<VSCode.TextEditor.t> => 
 // from Editor Command to Tasks
 let rec dispatchCommand = async (state: State.t, command): unit => {
   state.channels.log->Chan.emit(CommandDispatched(command))
+  // to dispatch to another State, as `dispatchCommand` below is bound to `state`
+  let dispatchCommandTo = dispatchCommand
   let dispatchCommand = dispatchCommand(state, ...)
   let commandHandled = () => {
     state.channels.log->Chan.emit(CommandHandled(command))
@@ -618,7 +620,32 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       )
     }
   | OpenDebugBuffer =>
-    State__View.DebugBuffer.make(state)->ignore
+    let existed = State__View.DebugBuffer.exists()
+    let debugBuffer = State__View.DebugBuffer.make(state)
+    // route the links clicked in a new debug buffer to the State of the active
+    // Agda editor, as Main.res does for the panel; the subscription lives as
+    // long as the debug buffer. Only `JumpToTarget` is forwarded, so that the
+    // debug buffer's lifecycle events never reach a State.
+    if !existed {
+      debugBuffer
+      ->WebviewPanel.onEvent(event =>
+        switch event {
+        | JumpToTarget(link) =>
+          let editor = switch VSCode.Window.activeTextEditor {
+          | Some(editor) => Some(editor)
+          | None => VSCode.Window.visibleTextEditors[0]
+          }
+          editor
+          ->Option.flatMap(editor => Registry.get(editor->VSCode.TextEditor.document))
+          ->Option.flatMap(entry => entry.state)
+          ->Option.forEach(target =>
+            dispatchCommandTo(target, EventFromView(JumpToTarget(link)))->Promise.done
+          )
+        | _ => ()
+        }
+      )
+      ->ignore
+    }
     await State__View.DebugBuffer.reveal(state)
   }
 }
