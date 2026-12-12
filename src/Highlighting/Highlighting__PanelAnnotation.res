@@ -402,7 +402,6 @@ let apply = (
   }
 
 // the items for Agda's text `raw` shown as is, such as running info in the
-// panel and the debug buffer. The annotations are not used yet.
-let applyToText = (raw: string, _annotations: array<Token.t<Token.agdaOffset>>): array<Item.t> => [
-  Item.plainText(raw),
-]
+// panel and the debug buffer, tagged and linked with its annotations
+let applyToText = (raw: string, annotations: array<Token.t<Token.agdaOffset>>): array<Item.t> =>
+  apply([Item.plainText(raw)], raw, annotations)
