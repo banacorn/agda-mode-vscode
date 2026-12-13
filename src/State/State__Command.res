@@ -174,7 +174,15 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
   | SolveConstraints(normalization) =>
     switch state.goals->Goals.getGoalAtCursor(state.editor) {
     | None => await sendAgdaRequest(SolveConstraintsGlobal(normalization))
-    | Some(goal) => await sendAgdaRequest(SolveConstraints(normalization, goal))
+    | Some(goal) =>
+      // Agda remaps the level of `Cmd_solveOne` (Simplified to AsIs, Instantiated to
+      // Simplified), so send the level one step up to get the one the command names
+      let normalization: Command.Normalization.t = switch normalization {
+      | AsIs => Simplified
+      | Simplified => Instantiated
+      | other => other
+      }
+      await sendAgdaRequest(SolveConstraints(normalization, goal))
     }
   | ShowGoals(normalization) => await sendAgdaRequest(ShowGoals(normalization))
   | NextGoal =>
