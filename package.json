@@ -1001,13 +1001,13 @@
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
 			},
 			{
-				"command": "agda-mode.show-constraints[AsIs]",
+				"command": "agda-mode.show-constraints[Simplified]",
 				"key": "ctrl+c ctrl+=",
 				"mac": "ctrl+c ctrl+=",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
 			},
 			{
-				"command": "agda-mode.show-constraints[Simplified]",
+				"command": "agda-mode.show-constraints[Instantiated]",
 				"key": "ctrl+u ctrl+c ctrl+=",
 				"mac": "ctrl+u ctrl+c ctrl+=",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
