@@ -46,4 +46,22 @@ describe("agda-mode.show-constraints", () => {
   describe("HeadNormal", () => {
     run(HeadNormal)
   })
+
+  Async.it("should register the agda-mode.show-constraints[Instantiated] command", async () => {
+    let _ = await AgdaMode.makeAndLoad("Goals.agda")
+    let commands =
+      (await VSCode.Commands.getCommands(Some(true)))
+      ->Array.filter(command => command->String.startsWith("agda-mode.show-constraints["))
+      ->Array.toSorted(String.compare)
+    Assert.deepStrictEqual(
+      commands,
+      [
+        "agda-mode.show-constraints[AsIs]",
+        "agda-mode.show-constraints[HeadNormal]",
+        "agda-mode.show-constraints[Instantiated]",
+        "agda-mode.show-constraints[Normalised]",
+        "agda-mode.show-constraints[Simplified]",
+      ],
+    )
+  })
 })
