@@ -102,4 +102,27 @@ describe("Keybindings", () => {
       ],
     )
   })
+
+  // Emacs runs `Cmd_constraints` with Simplified, Instantiated, Normalised and HeadNormal
+  Async.it("should bind the show-constraints chords as Emacs does", async () => {
+    let keybindings = await readKeybindings()
+
+    let chords = keybindings->Array.filterMap(keybinding =>
+      switch (keybinding->getString("key"), keybinding->getString("command")) {
+      | (Some(key), Some(command)) if command->String.startsWith("agda-mode.show-constraints[") =>
+        Some((key, command))
+      | _ => None
+      }
+    )
+
+    Assert.deepStrictEqual(
+      chords,
+      [
+        ("ctrl+c ctrl+=", "agda-mode.show-constraints[Simplified]"),
+        ("ctrl+u ctrl+c ctrl+=", "agda-mode.show-constraints[Instantiated]"),
+        ("ctrl+u ctrl+u ctrl+c ctrl+=", "agda-mode.show-constraints[Normalised]"),
+        ("ctrl+u ctrl+u ctrl+u ctrl+c ctrl+=", "agda-mode.show-constraints[HeadNormal]"),
+      ],
+    )
+  })
 })
