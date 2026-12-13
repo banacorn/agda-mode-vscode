@@ -51,4 +51,39 @@ describe("agda-mode.solve-constraints", () => {
   describe("HeadNormal", () => {
     run(HeadNormal)
   })
+
+  // Agda remaps the level of `Cmd_solveOne` (Simplified to AsIs, Instantiated to Simplified),
+  // so inside a goal each command must still give the result its name says
+  describe("inside a goal", () => {
+    let fileContent = ref("")
+    Async.beforeEach(async () => fileContent := (await File.read(Path.asset("SolveOne.agda"))))
+    Async.afterEach(async () => await File.write(Path.asset("SolveOne.agda"), fileContent.contents))
+
+    let solveAt = async normalization => {
+      let ctx = await AgdaMode.makeAndLoad("SolveOne.agda")
+      let solutions = ref([])
+      let unsubscribe = ctx.state.channels.responseHandled->Chan.on(response =>
+        switch response {
+        | Response.SolveAll(xs) => solutions := Array.concat(solutions.contents, [xs])
+        | _ => ()
+        }
+      )
+      await AgdaMode.execute(
+        ctx,
+        SolveConstraints(normalization),
+        ~cursor=VSCode.Position.make(14, 8),
+      )
+      unsubscribe()
+      await ctx->AgdaMode.quit
+      solutions.contents
+    }
+
+    Async.it("AsIs should give the solution as is", async () => {
+      Assert.deepStrictEqual(await solveAt(AsIs), [[(0, "f (s z)")]])
+    })
+
+    Async.it("Simplified should give the simplified solution", async () => {
+      Assert.deepStrictEqual(await solveAt(Simplified), [[(0, "z")]])
+    })
+  })
 })
