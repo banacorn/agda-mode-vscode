@@ -110,6 +110,7 @@ let names: array<(t, string)> = [
   (ToggleDisplayOfIrrelevantArguments, "toggle-display-of-irrelevant-arguments"),
   (ShowConstraints(AsIs), "show-constraints[AsIs]"),
   (ShowConstraints(Simplified), "show-constraints[Simplified]"),
+  (ShowConstraints(Instantiated), "show-constraints[Instantiated]"),
   (ShowConstraints(Normalised), "show-constraints[Normalised]"),
   (ShowConstraints(HeadNormal), "show-constraints[HeadNormal]"),
   (SolveConstraints(AsIs), "solve-constraints[AsIs]"),
