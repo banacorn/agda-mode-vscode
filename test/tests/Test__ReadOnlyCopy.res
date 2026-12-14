@@ -68,7 +68,7 @@ let evict = async () => {
       VSCode.Uri.parse("agda-mode-test-evict:/" ++ Int.toString(i) ++ ".txt"),
     )
   }
-  provider->VSCode.Disposable.dispose
+  provider->VSCode.Disposable.dispose->ignore
 }
 
 let onceClosed = document =>
@@ -360,7 +360,7 @@ describe("Read-only copies of a loaded file (#458)", () => {
       )
       let sameState = await reloadsSameState(ctx)
       await AgdaMode.quit(ctx)
-      fileSystem->VSCode.Disposable.dispose
+      fileSystem->VSCode.Disposable.dispose->ignore
       Assert.deepStrictEqual((dispatched, sameState), ([], true))
     })
 
@@ -380,7 +380,7 @@ describe("Read-only copies of a loaded file (#458)", () => {
       let destroyed = destroyedLogs(stopCollecting())
       let sameState = await reloadsSameState(ctx)
       await AgdaMode.quit(ctx)
-      fileSystem->VSCode.Disposable.dispose
+      fileSystem->VSCode.Disposable.dispose->ignore
       Assert.deepStrictEqual((destroyed, sameState), ([], true))
     })
 
@@ -403,7 +403,7 @@ describe("Read-only copies of a loaded file (#458)", () => {
         found->Array.pushMany(definitions)
       }
       await AgdaMode.quit(ctx)
-      fileSystem->VSCode.Disposable.dispose
+      fileSystem->VSCode.Disposable.dispose->ignore
       Assert.deepStrictEqual(found, [])
     })
 
@@ -440,7 +440,7 @@ describe("Read-only copies of a loaded file (#458)", () => {
         }
       )->Array.map(Log.toString)
       await AgdaMode.quit(ctx)
-      fileSystem->VSCode.Disposable.dispose
+      fileSystem->VSCode.Disposable.dispose->ignore
       Assert.deepStrictEqual(
         (load', quit, requests, destroyed, sameState, activation),
         (
