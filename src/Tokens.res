@@ -266,7 +266,19 @@ module Module: Module = {
     let shift = offset => TokenIntervals.translateOffset(self.editsSinceLoad, offset)
     let currentFilepath = document->VSCode.TextDocument.fileName->Parser.Filepath.make
 
-    tokens->Array.forEach(token => {
+    // An error in an imported file has offsets that mean nothing in this document. Agda 2.7 and
+    // 2.8 tell such an error apart only by its note. Agda resolves symlinks in the paths it
+    // prints, so compare real paths.
+    let realpath = path =>
+      path->Parser.Filepath.toString->FS.realpath->Parser.Filepath.make
+    let currentRealpath = realpath(currentFilepath)
+    let isInThisDocument = (token: Token.t<agdaOffset>) =>
+      switch token.note->Option.flatMap(Token.fileOfNote) {
+      | None => true
+      | Some(filepath) => realpath(filepath) == currentRealpath
+      }
+
+    tokens->Array.filter(isInThisDocument)->Array.forEach(token => {
       let start = shift(Agda.OffsetConverter.convert(offsetConverter, token.start))
       let end = shift(Agda.OffsetConverter.convert(offsetConverter, token.end))
       // Same-file source: convert to VSCode now so rebaseTokens can apply VSCode deltas directly.
