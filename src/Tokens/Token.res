@@ -53,6 +53,15 @@ let urlOf = (aspects: Parser.SExpression.t): option<string> => {
   }
 }
 
+// The file an error's note locates it in, from the location the note starts with:
+// `<path>:4,5-8` in Agda 2.7, `<path>:4.5-8: error: …` since 2.8
+let fileOfNote = (note: string): option<Parser.Filepath.t> =>
+  switch %re("/^(.+):\d+[.,]\d+/")->RegExp.exec(note) {
+  | Some(result) =>
+    RegExp.Result.matches(result)[0]->Option.map(path => Parser.Filepath.make(path))
+  | None => None
+  }
+
 // Parse token from SExpression, with `aspect` parsing each aspect name (`None` drops it)
 let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): option<
   t<agdaOffset>,
