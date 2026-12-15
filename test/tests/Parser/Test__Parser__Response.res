@@ -292,6 +292,41 @@ describe("when decoding a highlighting response from the Agda Language Server", 
   check("ResponseHighlightingInfoIndirect", `["/tmp/agda2-mode123.json", null]`, indirect)
 })
 
+describe("when parsing the highlighting replies of Agda 2.9", () => {
+  // Agda 2.9 puts the file the highlighting is for, or `nil` for the current
+  // document, before the flag of a direct reply and after the path of an indirect one
+  let check = (description, wire, expected) =>
+    it(description, () => Assert.deepStrictEqual(Response.parse(parseSingle(wire)), Ok(expected)))
+
+  let annotations = [
+    {
+      Token.start: 33,
+      end: 36,
+      aspects: [Highlighting__AgdaAspect.Error],
+      isTokenBased: false,
+      note: None,
+      source: None,
+      url: None,
+    },
+  ]
+
+  check(
+    "should keep the target of a direct reply",
+    `(agda2-highlight-add-annotations "/path/Broken.agda" 'nil '(34 37 (error)))`,
+    Response.HighlightingInfoDirect(true, annotations, Some("/path/Broken.agda")),
+  )
+  check(
+    "should read the flag after the target of a direct reply",
+    `(agda2-highlight-add-annotations nil 'remove '(34 37 (error)))`,
+    Response.HighlightingInfoDirect(false, annotations, None),
+  )
+  check(
+    "should keep the target of an indirect reply",
+    `(agda2-highlight-load-and-delete-action "/tmp/agda2-mode123" "/path/Broken.agda")`,
+    Response.HighlightingInfoIndirect("/tmp/agda2-mode123", Some("/path/Broken.agda")),
+  )
+})
+
 describe("when parsing responses", () =>
   Golden.getGoldenFilepathsSync("../../../../test/tests/Parser/Response")->Array.forEach(filepath =>
     Async.it(
