@@ -112,6 +112,19 @@ let parseWith = (~aspect: string => option<Aspect.t>, x: Parser.SExpression.t): 
           url: urlOf(aspects),
         })
       )
+    // an error: its note is the message, and it has no definition site
+    | [A(start'), A(end'), aspects, _, A(note)] =>
+      int_of_string_opt(start')->Option.flatMap(start =>
+        int_of_string_opt(end')->Option.map(end => {
+          start: start - 1,
+          end: end - 1,
+          aspects: flatten(aspects)->Array.filterMap(aspect),
+          isTokenBased: false, // NOTE: fix this
+          note: Some(note),
+          source: None,
+          url: urlOf(aspects),
+        })
+      )
     | _ => None
     }
   }
