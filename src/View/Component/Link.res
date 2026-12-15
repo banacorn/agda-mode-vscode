@@ -18,13 +18,16 @@ let toString = x =>
 
 let decode = {
   open JsonCombinators.Json.Decode
-  Util.Decode.sum(x => {
-    switch x {
-    | "LinkRange" => Payload(AgdaRange.decode->map((. range) => SrcLoc(range)))
-    | "LinkHole" => Payload(int->map((. index) => Hole(index)))
-    | "LinkUrl" => Payload(string->map((. url) => Url(url)))
+  let srcLoc = AgdaRange.decode->map((. range) => SrcLoc(range))
+  field("tag", string)->flatMap(tag => {
+    switch tag {
+    // ALS sends the range itself. The webview wraps it in LinkRange.
+    | "Range" | "NoRange" => srcLoc
+    | "LinkRange" => field("contents", srcLoc)
+    | "LinkHole" => field("contents", int->map((. index) => Hole(index)))
+    | "LinkUrl" => field("contents", string->map((. url) => Url(url)))
     | "LinkDefinition" =>
-      Payload(pair(string, int)->map((. (file, offset)) => Definition(file, offset)))
+      field("contents", pair(string, int)->map((. (file, offset)) => Definition(file, offset)))
     | tag => raise(DecodeError("[View.Link] Unknown constructor: " ++ tag))
     }
   })
