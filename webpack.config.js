@@ -83,7 +83,12 @@ module.exports = (env, argv) => {
                     'process': require.resolve('process/browser'),
                     'stream': require.resolve('stream-browserify'),
                 }
-            } : {},
+            } : {
+                alias: {
+                    // Optional dependency of unzipper, only needed for reading zips from S3
+                    '@aws-sdk/client-s3': false,
+                },
+            },
             plugins: isWeb ? [
                 // Handle Node.js core modules resolution
                 new webpack.ProvidePlugin({
