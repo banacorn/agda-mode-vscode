@@ -94,6 +94,28 @@ describe("Tokens", () => {
         )
       },
     )
+
+    Async.it(
+      "should highlight a type error",
+      async () => {
+        let ctx = await AgdaMode.makeAndLoad("TypeError.agda")
+        let errors =
+          ctx.state.tokens
+          ->toTokenArray
+          ->Array.filter(token => token.aspects->Array.some(aspect => aspect == Aspect.Error))
+          ->Array.map(
+            token => {
+              let range = VSCode.Range.make(
+                VSCode.TextDocument.positionAt(ctx.state.document, token.start),
+                VSCode.TextDocument.positionAt(ctx.state.document, token.end),
+              )
+              (Editor.Range.toString(range) ++ " " ++ Token.toStringWithoutOffsets(token))
+              ->String.replaceRegExp(%re("/ \[src: \d+\]/g"), " [src]")
+            },
+          )
+        Assert.deepStrictEqual(errors, ["4:5-8 [Primitive, Error] [src]"])
+      },
+    )
   })
 
   describe("`goToDefinition`", () => {

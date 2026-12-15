@@ -180,6 +180,31 @@ describe("Token", () => {
     )
 
     it(
+      "should parse token with a note",
+      () => {
+        // what Agda sends for a type error
+        let sexp = Parser.SExpression.L([
+          A("32"),
+          A("35"),
+          L([A("error")]),
+          A("nil"),
+          A("message"),
+        ])
+        let result = Token.parse(sexp)
+        let expected = Some({
+          Token.start: 31, // 32 - 1
+          end: 34, // 35 - 1
+          aspects: [Highlighting__AgdaAspect.Error],
+          isTokenBased: false,
+          note: Some("message"),
+          source: None,
+          url: None,
+        })
+        Assert.deepStrictEqual(result, expected)
+      },
+    )
+
+    it(
       "should parse token with source information",
       () => {
         let sexp = Parser.SExpression.L([
