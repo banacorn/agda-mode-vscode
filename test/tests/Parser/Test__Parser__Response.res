@@ -259,7 +259,7 @@ describe("when decoding a highlighting response from the Agda Language Server", 
       },
     )
 
-  let direct = Response.HighlightingInfoDirect(
+  let directFor = target => Response.HighlightingInfoDirect(
     true,
     [
       {
@@ -272,8 +272,9 @@ describe("when decoding a highlighting response from the Agda Language Server", 
         url: None,
       },
     ],
-    None,
+    target,
   )
+  let direct = directFor(None)
   let indirect = Response.HighlightingInfoIndirectJSON("/tmp/agda2-mode123.json", None)
 
   // ALS v11 and older: the bare payload
@@ -290,6 +291,16 @@ describe("when decoding a highlighting response from the Agda Language Server", 
     direct,
   )
   check("ResponseHighlightingInfoIndirect", `["/tmp/agda2-mode123.json", null]`, indirect)
+  check(
+    "ResponseHighlightingInfoDirect",
+    `[[true, [[10, 20, ["keyword"], false, null, null]]], "/path/Broken.agda"]`,
+    directFor(Some("/path/Broken.agda")),
+  )
+  check(
+    "ResponseHighlightingInfoIndirect",
+    `["/tmp/agda2-mode123.json", "/path/Broken.agda"]`,
+    Response.HighlightingInfoIndirectJSON("/tmp/agda2-mode123.json", Some("/path/Broken.agda")),
+  )
 })
 
 describe("when parsing the highlighting replies of Agda 2.9", () => {
