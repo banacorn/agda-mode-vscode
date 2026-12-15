@@ -209,17 +209,30 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
       // drop aspect names agda-mode does not know, such as Agda 2.9's `url`
       ->Array.filterMap(x => Token.parseWith(~aspect=Highlighting__AgdaAspect.parseKnown, x))
       ->Array.map(token => {...token, start: token.start + 1, end: token.end + 1})
+    // the file Agda 2.9+ says the highlighting is for, `nil` for the current document
+    let parseTarget = x =>
+      switch x {
+      | Some(Parser.SExpression.A("nil")) => None
+      | Some(A(filepath)) => Some(filepath)
+      | _ => None
+      }
     switch xs[0] {
     | Some(A("agda2-highlight-add-annotations")) =>
+      // Agda 2.9+ puts the target before the flag, so that two atoms come before the annotations;
+      // `Token.parseDirectHighlightings` drops the second one
+      let (target, flag) = switch (xs[1], xs[2]) {
+      | (target, Some(A(_)) as flag) => (parseTarget(target), flag)
+      | (flag, _) => (None, flag)
+      }
       let annotations = Token.parseDirectHighlightings(xs)
-      switch xs[1] {
-      | Some(A("remove")) => Ok(HighlightingInfoDirect(false, annotations, None))
-      | Some(A("nil")) => Ok(HighlightingInfoDirect(true, annotations, None))
-      | _ => Ok(HighlightingInfoDirect(true, [], None))
+      switch flag {
+      | Some(A("remove")) => Ok(HighlightingInfoDirect(false, annotations, target))
+      | Some(A("nil")) => Ok(HighlightingInfoDirect(true, annotations, target))
+      | _ => Ok(HighlightingInfoDirect(true, [], target))
       }
     | Some(A("agda2-highlight-load-and-delete-action")) =>
       switch xs[1] {
-      | Some(A(filepath)) => Ok(HighlightingInfoIndirect(filepath, None))
+      | Some(A(filepath)) => Ok(HighlightingInfoIndirect(filepath, parseTarget(xs[2])))
       | _ => err(2)
       }
     | Some(A("agda2-status-action")) =>
