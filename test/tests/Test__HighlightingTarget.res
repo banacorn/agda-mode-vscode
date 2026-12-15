@@ -1,6 +1,9 @@
 open Mocha
 open Test__Util
 
+@module("node:fs/promises") external mkdtemp: string => promise<string> = "mkdtemp"
+@module("node:fs/promises") external symlink: (string, string) => promise<unit> = "symlink"
+
 // Agda 2.9 and later ALS say which file a highlighting reply is for. An error
 // in an imported file comes with that file as the target, and its offsets mean
 // nothing in the file that was loaded, so it must not be painted there.
@@ -113,6 +116,72 @@ describe("highlighting meant for another file", () => {
         Response.HighlightingInfoIndirectJSON(path, Some(target))
       })
       Assert.deepStrictEqual(actual, [forThisFile])
+    },
+  )
+
+  // Agda 2.7 and 2.8 do not say which file a reply is for; only the location at the
+  // start of an error's note does
+  let probeWithNote = (note, (start, end)) => Response.HighlightingInfoDirect(
+    true,
+    [
+      {
+        Token.start,
+        end,
+        aspects: [Tokens.Aspect.UnsolvedConstraint],
+        isTokenBased: false,
+        note: Some(note),
+        source: None,
+        url: None,
+      },
+    ],
+    None,
+  )
+
+  Async.it(
+    "should be skipped when only an Agda 2.7 note names the file",
+    async () => {
+      let actual = await paintedRanges((target, range) =>
+        probeWithNote(target ++ ":4,5-8\nSet₁ != Set", range)
+      )
+      Assert.deepStrictEqual(actual, [forThisFile])
+    },
+  )
+
+  Async.it(
+    "should be skipped when only an Agda 2.8 note names the file",
+    async () => {
+      let actual = await paintedRanges((target, range) =>
+        probeWithNote(target ++ ":4.5-8: error: [UnequalSorts]\nSet₁ != Set", range)
+      )
+      Assert.deepStrictEqual(actual, [forThisFile])
+    },
+  )
+
+  Async.it(
+    "should still paint this file's errors when the note reaches it through a symlink",
+    async () => {
+      let tempDir = await mkdtemp(
+        NodeJs.Path.join([NodeJs.Os.tmpdir(), "agda-mode-highlighting-target-"]),
+      )
+      let symlinkPath = NodeJs.Path.join([tempDir, asset])
+      await symlink(Path.asset(asset), symlinkPath)
+
+      let result = try {
+        Ok(
+          await paintedRanges((target, range) => {
+            let path = range == forThisFile ? symlinkPath : target
+            probeWithNote(path ++ ":4.5-8: error: [UnequalSorts]\nSet₁ != Set", range)
+          }),
+        )
+      } catch {
+      | exn => Error(exn)
+      }
+      let _ = await FS.deleteRecursive(VSCode.Uri.file(tempDir))
+
+      switch result {
+      | Error(exn) => raise(exn)
+      | Ok(actual) => Assert.deepStrictEqual(actual, [forThisFile])
+      }
     },
   )
 })
