@@ -143,18 +143,27 @@ let rec handle = async (
 ): unit => {
   let sendAgdaRequest =
     State__Connection.sendRequest(state, handle(state, dispatchCommand, ...), ...)
+  // highlighting for another file, such as an error in an imported one, has offsets
+  // that mean nothing in this document
+  let isForThisDocument = target =>
+    switch target {
+    | None => true
+    | Some(filepath) =>
+      Parser.Filepath.make(filepath) ==
+        state.document->VSCode.TextDocument.fileName->Parser.Filepath.make
+    }
   let handleResponse = async () =>
     switch response {
-    | HighlightingInfoDirect(_keep, annotations, _target) =>
-      if !state.isInRefineOrGiveOperation {
+    | HighlightingInfoDirect(_keep, annotations, target) =>
+      if !state.isInRefineOrGiveOperation && isForThisDocument(target) {
         state.tokens->Tokens.insertTokens(state.editor, annotations)
       }
-    | HighlightingInfoIndirect(filepath, _target) =>
-      if !state.isInRefineOrGiveOperation {
+    | HighlightingInfoIndirect(filepath, target) =>
+      if !state.isInRefineOrGiveOperation && isForThisDocument(target) {
         state.tokens->Tokens.addEmacsFilePath(filepath)
       }
-    | HighlightingInfoIndirectJSON(filepath, _target) =>
-      if !state.isInRefineOrGiveOperation {
+    | HighlightingInfoIndirectJSON(filepath, target) =>
+      if !state.isInRefineOrGiveOperation && isForThisDocument(target) {
         state.tokens->Tokens.addJSONFilePath(filepath)
       }
     | ClearHighlighting => state.tokens->Tokens.reset
