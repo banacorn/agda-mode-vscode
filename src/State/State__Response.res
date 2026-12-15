@@ -145,15 +145,15 @@ let rec handle = async (
     State__Connection.sendRequest(state, handle(state, dispatchCommand, ...), ...)
   let handleResponse = async () =>
     switch response {
-    | HighlightingInfoDirect(_keep, annotations) =>
+    | HighlightingInfoDirect(_keep, annotations, _target) =>
       if !state.isInRefineOrGiveOperation {
         state.tokens->Tokens.insertTokens(state.editor, annotations)
       }
-    | HighlightingInfoIndirect(filepath) =>
+    | HighlightingInfoIndirect(filepath, _target) =>
       if !state.isInRefineOrGiveOperation {
         state.tokens->Tokens.addEmacsFilePath(filepath)
       }
-    | HighlightingInfoIndirectJSON(filepath) =>
+    | HighlightingInfoIndirectJSON(filepath, _target) =>
       if !state.isInRefineOrGiveOperation {
         state.tokens->Tokens.addJSONFilePath(filepath)
       }

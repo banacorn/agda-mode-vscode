@@ -115,11 +115,14 @@ module DisplayInfo = {
 // just the portion conveyed by the Emacs Lisp protocol
 
 type t =
+  // The last field of the HighlightingInfo responses is the file the highlighting is for,
+  // `None` for the current document
+  //
   // agda2-highlight-add-annotations
-  | HighlightingInfoDirect(bool, array<Token.t<Tokens.agdaOffset>>)
+  | HighlightingInfoDirect(bool, array<Token.t<Tokens.agdaOffset>>, option<filepath>)
   // agda2-highlight-load-and-delete-action
-  | HighlightingInfoIndirect(filepath)
-  | HighlightingInfoIndirectJSON(filepath)
+  | HighlightingInfoIndirect(filepath, option<filepath>)
+  | HighlightingInfoIndirectJSON(filepath, option<filepath>)
   // agda2-status-action
   | Status(
       // Has the module been successfully type checked?
@@ -162,12 +165,12 @@ type t =
 
 let toString = x =>
   switch x {
-  | HighlightingInfoDirect(keepHighlighting, annotations) =>
+  | HighlightingInfoDirect(keepHighlighting, annotations, _target) =>
     "HighlightingInfoDirect " ++
     ((keepHighlighting ? "Keep " : "Remove ") ++
     (" " ++ (annotations->Array.length->string_of_int ++ " annotations")))
-  | HighlightingInfoIndirect(filepath) => "HighlightingInfoIndirect " ++ filepath
-  | HighlightingInfoIndirectJSON(filepath) => "HighlightingInfoIndirectJSON " ++ filepath
+  | HighlightingInfoIndirect(filepath, _target) => "HighlightingInfoIndirect " ++ filepath
+  | HighlightingInfoIndirectJSON(filepath, _target) => "HighlightingInfoIndirectJSON " ++ filepath
   | Status(checked, displayImplicit, _displayIrrelevant) =>
     "Status: implicit arguments " ++
     ((displayImplicit ? "displayed, " : "not displayed, ") ++
@@ -210,13 +213,13 @@ let parse = (xs: Parser.SExpression.t): result<t, Parser.Error.t> => {
     | Some(A("agda2-highlight-add-annotations")) =>
       let annotations = Token.parseDirectHighlightings(xs)
       switch xs[1] {
-      | Some(A("remove")) => Ok(HighlightingInfoDirect(false, annotations))
-      | Some(A("nil")) => Ok(HighlightingInfoDirect(true, annotations))
-      | _ => Ok(HighlightingInfoDirect(true, []))
+      | Some(A("remove")) => Ok(HighlightingInfoDirect(false, annotations, None))
+      | Some(A("nil")) => Ok(HighlightingInfoDirect(true, annotations, None))
+      | _ => Ok(HighlightingInfoDirect(true, [], None))
       }
     | Some(A("agda2-highlight-load-and-delete-action")) =>
       switch xs[1] {
-      | Some(A(filepath)) => Ok(HighlightingInfoIndirect(filepath))
+      | Some(A(filepath)) => Ok(HighlightingInfoIndirect(filepath, None))
       | _ => err(2)
       }
     | Some(A("agda2-status-action")) =>

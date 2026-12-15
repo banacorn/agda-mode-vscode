@@ -123,11 +123,12 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
           switch response {
           | InteractionPoints(_) => Promise.resolve()
           // workaround for an Agda bug, see Highlighting__AgdaStaleNameWorkaround
-          | HighlightingInfoDirect(keepHighlighting, tokens) =>
+          | HighlightingInfoDirect(keepHighlighting, tokens, target) =>
             handle(
               HighlightingInfoDirect(
                 keepHighlighting,
                 Highlighting__AgdaStaleNameWorkaround.filter(tokens),
+                target,
               ),
             )
           | _ => handle(response)
