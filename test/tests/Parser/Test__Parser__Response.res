@@ -272,8 +272,9 @@ describe("when decoding a highlighting response from the Agda Language Server", 
         url: None,
       },
     ],
+    None,
   )
-  let indirect = Response.HighlightingInfoIndirectJSON("/tmp/agda2-mode123.json")
+  let indirect = Response.HighlightingInfoIndirectJSON("/tmp/agda2-mode123.json", None)
 
   // ALS v11 and older: the bare payload
   check(

@@ -119,9 +119,9 @@ describe("edit during an in-flight load", () => {
           editApplied := true
           resolveEditFinished()
         }
-      | Response.HighlightingInfoDirect(_, _)
-      | Response.HighlightingInfoIndirect(_)
-      | Response.HighlightingInfoIndirectJSON(_) =>
+      | Response.HighlightingInfoDirect(_, _, _)
+      | Response.HighlightingInfoIndirect(_, _)
+      | Response.HighlightingInfoIndirectJSON(_, _) =>
         if editStarted.contents {
           await editFinished
         }
