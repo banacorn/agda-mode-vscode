@@ -128,22 +128,19 @@ module ALSResponse = {
       | "ResponseHighlightingInfoDirect" =>
         Payload(
           oneOf([
-            pair(Token.decodeResponseHighlightingInfoDirect, option(string))->map(((
-              payload,
-              _target,
-            )) => payload),
-            Token.decodeResponseHighlightingInfoDirect,
-          ])->map(((keepHighlighting, infos)) => ResponseNonLast(
-            Response.HighlightingInfoDirect(keepHighlighting, infos, None),
+            pair(Token.decodeResponseHighlightingInfoDirect, option(string)),
+            Token.decodeResponseHighlightingInfoDirect->map(payload => (payload, None)),
+          ])->map((((keepHighlighting, infos), target)) => ResponseNonLast(
+            Response.HighlightingInfoDirect(keepHighlighting, infos, target),
           )),
         )
       | "ResponseHighlightingInfoIndirect" =>
         Payload(
           oneOf([
-            pair(string, option(string))->map(((filePath, _target)) => filePath),
-            string,
-          ])->map(filePath => ResponseNonLast(
-            Response.HighlightingInfoIndirectJSON(filePath, None),
+            pair(string, option(string)),
+            string->map(filePath => (filePath, None)),
+          ])->map(((filePath, target)) => ResponseNonLast(
+            Response.HighlightingInfoIndirectJSON(filePath, target),
           )),
         )
       | "ResponseDisplayInfo" =>
