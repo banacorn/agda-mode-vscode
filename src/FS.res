@@ -122,3 +122,13 @@ let writeFile = async (uri: VSCode.Uri.t, content: Uint8Array.t): result<unit, s
   | _ => Error("Unknown file system error")
   }
 }
+
+// resolves symlinks in `path`; returns it as is where that is not possible,
+// e.g. on the web, where there is no "node:fs"
+@module("node:fs") external realpathSync: string => string = "realpathSync"
+let realpath = path =>
+  try {
+    realpathSync(path)
+  } catch {
+  | _ => path
+  }

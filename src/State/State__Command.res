@@ -1,15 +1,5 @@
 open Command
 
-// resolves symlinks in `path`; returns it as is where that is not possible,
-// e.g. on the web, where there is no "node:fs"
-@module("node:fs") external realpathSync: string => string = "realpathSync"
-let realpath = path =>
-  try {
-    realpathSync(path)
-  } catch {
-  | _ => path
-  }
-
 // Agda counts columns in code points, VS Code in UTF-16 code units,
 // so walk the line's text to find where each column falls
 let toVSCodePosition = (document, position: Common.AgdaPosition.t) => {
@@ -37,11 +27,11 @@ let toVSCodePosition = (document, position: Common.AgdaPosition.t) => {
 let showFile = async (state: State.t, fileName): option<VSCode.TextEditor.t> => {
   let path = Parser.filepath(fileName)
   // compare files by their real paths, so that a symlink and its target are the same file
-  let target = realpath(path)
+  let target = FS.realpath(path)
   // skip documents of other schemes with the same path, e.g. the `git:` original of a diff editor
   let isTarget = document =>
     document->VSCode.TextDocument.uri->VSCode.Uri.scheme == "file" &&
-      realpath(Parser.filepath(document->VSCode.TextDocument.fileName)) == target
+      FS.realpath(Parser.filepath(document->VSCode.TextDocument.fileName)) == target
 
   let shownIn =
     VSCode.Window.visibleTextEditors->Array.find(editor =>
