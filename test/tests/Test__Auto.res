@@ -115,5 +115,40 @@ describe("agda-mode.auto", () => {
         },
       )
     )
+
+    Async.it("should highlight every filled goal", async () => {
+      let ctx = await AgdaMode.makeAndLoad(filename)
+      await autoOutsideGoals(ctx, AsIs)
+
+      let tokens =
+        (await ctx.state.tokens->Tokens.getVSCodeTokens->Resource.get)
+        ->Array.map(Highlighting__SemanticToken.toString)
+        ->Array.filter(token =>
+          ["(15:", "(18:", "(24:"]->Array.some(line => token->String.startsWith(line))
+        )
+      Assert.deepStrictEqual(
+        tokens,
+        [
+          // f n = n
+          "(15:0-1) function [agda]",
+          "(15:2-3) variable [agda]",
+          "(15:6-7) variable [agda]",
+          // pair a b = a , b
+          "(18:0-4) function [agda]",
+          "(18:5-6) variable [agda]",
+          "(18:7-8) variable [agda]",
+          "(18:11-12) variable [agda]",
+          "(18:15-16) variable [agda]",
+          // g h x = h x
+          "(24:0-1) function [agda]",
+          "(24:2-3) variable [agda]",
+          "(24:4-5) variable [agda]",
+          "(24:8-9) variable [agda]",
+          "(24:10-11) variable [agda]",
+        ],
+      )
+
+      await ctx->AgdaMode.quit
+    })
   })
 })
