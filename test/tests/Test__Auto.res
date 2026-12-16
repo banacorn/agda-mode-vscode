@@ -63,4 +63,57 @@ describe("agda-mode.auto", () => {
   describe("HeadNormal", () => {
     run(HeadNormal)
   })
+
+  describe("outside a goal", () => {
+    let filename = "AutoAll.agda"
+    let fileContent = ref("")
+    Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
+    Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
+
+    let autoOutsideGoals = async (ctx: AgdaMode.t, normalization) => {
+      let editor = await File.open_(ctx.filepath)
+      Editor.Cursor.set(editor, VSCode.Position.make(0, 0))
+      let _ = await executeCommand("agda-mode." ++ Command.toKeybinding(Auto(normalization)))
+    }
+
+    [Command.Normalization.AsIs, Simplified, Normalised, HeadNormal]->Array.forEach(normalization =>
+      Async.it(
+        "should fill every goal it can: " ++ Command.Normalization.encode(normalization),
+        async () => {
+          let ctx = await AgdaMode.makeAndLoad(filename)
+          await autoOutsideGoals(ctx, normalization)
+
+          let lines =
+            Editor.Text.getAll(ctx.state.document)
+            ->String.splitByRegExp(%re("/\r?\n/"))
+            ->Array.filterMap(line => line)
+            ->Array.sliceToEnd(~start=14)
+          let goals = Goals.serializeGoals(ctx.state.goals)
+          Assert.deepStrictEqual(
+            (lines, goals),
+            (
+              [
+                "f : ℕ → ℕ",
+                "f n = n",
+                "",
+                "pair : {A B : Set} → A → B → A × B",
+                "pair a b = a , b",
+                "",
+                "stuck : ⊥",
+                "stuck = {!   !}",
+                "",
+                "g : {A B : Set} → (A → B) → A → B",
+                "g h x = h x",
+                "",
+              ],
+              // the goal left over keeps its index
+              ["#2 [22:9-16)"],
+            ),
+          )
+
+          await ctx->AgdaMode.quit
+        },
+      )
+    )
+  })
 })
