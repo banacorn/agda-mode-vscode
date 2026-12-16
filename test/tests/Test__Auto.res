@@ -172,5 +172,23 @@ describe("agda-mode.auto", () => {
 
       await ctx->AgdaMode.quit
     })
+
+    Async.it("should show how many goals were solved", async () => {
+      let ctx = await AgdaMode.makeAndLoad(filename)
+      let header = () => ctx.state.panelCache.display->Option.map(((header, _body)) => header)
+
+      await autoOutsideGoals(ctx, AsIs)
+      let first = header()
+      // only the unsolvable goal is left
+      await autoOutsideGoals(ctx, AsIs)
+      let second = header()
+
+      Assert.deepStrictEqual(
+        [first, second],
+        [Some(View.Header.Success("3 goals solved")), Some(View.Header.Error("No solutions found"))],
+      )
+
+      await ctx->AgdaMode.quit
+    })
   })
 })
