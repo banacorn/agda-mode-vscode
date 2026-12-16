@@ -12,6 +12,7 @@ type t =
   | Refine(Goal.t)
   | ElaborateAndGive(Command.Normalization.t, string, Goal.t)
   | Auto(Command.Normalization.t, Goal.t)
+  | AutoAll(Command.Normalization.t)
   | Case(Goal.t)
   | HelperFunctionType(Command.Normalization.t, string, Goal.t)
   | InferType(Command.Normalization.t, string, Goal.t)
@@ -45,6 +46,7 @@ let toString = x =>
   | Refine(_) => "Refine"
   | ElaborateAndGive(_, _, _) => "ElaborateAndGive"
   | Auto(_) => "Auto"
+  | AutoAll(_) => "AutoAll"
   | Case(_) => "Case"
   | HelperFunctionType(_, _, _) => "HelperFunctionType"
   | InferType(_, _, _) => "InferType"
@@ -160,6 +162,10 @@ let encode = (
     let content: string = buildContent(goal)
     let range: string = buildRange(goal)
     `${commonPart(NonInteractive)}( Cmd_autoOne ${normalization} ${index} ${range} "${content}" )`
+
+  | AutoAll(normalization) =>
+    let normalization = Command.Normalization.encode(normalization)
+    `${commonPart(NonInteractive)}( Cmd_autoAll ${normalization} )`
 
   | Case(goal) =>
     let range = buildRange(goal)

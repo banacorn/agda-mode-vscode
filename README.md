@@ -51,6 +51,7 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | move to previous goal (backwards)       | <kbd>C-c</kbd> <kbd>C-b</kbd> |
 | infer type 🎚                            | <kbd>C-c</kbd> <kbd>C-d</kbd> |
 | module contents 🎚                       | <kbd>C-c</kbd> <kbd>C-o</kbd> |
+| auto 🎚                                  | <kbd>C-c</kbd> <kbd>C-a</kbd> |
 | search definitions in scope 🎚           | <kbd>C-c</kbd> <kbd>C-z</kbd> |
 | compute normal form 🎚                  | <kbd>C-c</kbd> <kbd>C-n</kbd> |
 | switch to a different installation of Agda or ALS | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-s</kbd> |
