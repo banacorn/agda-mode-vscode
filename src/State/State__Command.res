@@ -255,11 +255,14 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       let previousGive = ref(Promise.resolve())
       let handle = (response: Response.t) =>
         switch response {
-        | GiveAction(_) =>
+        | GiveAction(index, _) =>
           let previous = previousGive.contents
           let give = async () => {
             await previous
-            await State__Response.handle(state, dispatchCommand, response)
+            // Agda before 2.9 gives the goals solved by an earlier run again
+            if Goals.getGoalByIndex(state.goals, index)->Option.isSome {
+              await State__Response.handle(state, dispatchCommand, response)
+            }
           }
           previousGive := give()
           previousGive.contents
