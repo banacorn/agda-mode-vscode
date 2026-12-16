@@ -288,8 +288,18 @@ let rec handle = async (
           // new holes in the filled text are expanded later (from "?" to "{!   !}"), which moves its end,
           // so keep the length of the document after it instead, which these expansions do not change
           let documentLength = Editor.Text.getAll(state.document)->String.length
-          state.filledRange =
-            filledRange->Option.map(((index, start, end_)) => (index, start, documentLength - end_))
+          filledRange->Option.forEach(((index, start, end_)) => {
+            // filling this goal moves the texts filled after it, and the ends of those before it
+            let delta = end_ - start - (goal.end - goal.start)
+            let moved = state.filledRanges->Array.map(((otherIndex, otherStart, lengthAfter)) =>
+              if otherStart < start {
+                (otherIndex, otherStart, lengthAfter + delta)
+              } else {
+                (otherIndex, otherStart + delta, lengthAfter)
+              }
+            )
+            state.filledRanges = [...moved, (index, start, documentLength - end_)]
+          })
         } else {
           await State__View.Panel.display(
             state,
