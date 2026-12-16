@@ -253,6 +253,9 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       // Agda sends one `GiveAction` per solved goal, and the next one arrives before the
       // edits of the last one are done. VS Code rejects overlapping edits, so wait for them.
       let previousGive = ref(Promise.resolve())
+      // Agda does not say how many goals it solved, so display the count after the last response,
+      // unless Agda had something to display itself, such as an error
+      let displayed = ref(false)
       let handle = (response: Response.t) =>
         switch response {
         | GiveAction(index, _) =>
@@ -266,6 +269,26 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
           }
           previousGive := give()
           previousGive.contents
+        | DisplayInfo(_) =>
+          displayed := true
+          State__Response.handle(state, dispatchCommand, response)
+        | InteractionPoints(_) =>
+          let handleAndDisplayCount = async () => {
+            await State__Response.handle(state, dispatchCommand, response)
+            if !displayed.contents {
+              let size = Array.length(state.filledRanges)
+              if size == 0 {
+                await State__View.Panel.display(state, Error("No solutions found"), [])
+              } else {
+                await State__View.Panel.display(
+                  state,
+                  Success(string_of_int(size) ++ " goals solved"),
+                  [],
+                )
+              }
+            }
+          }
+          handleAndDisplayCount()
         | _ => State__Response.handle(state, dispatchCommand, response)
         }
       await sendRefineOrGiveRequest(~handle, AutoAll(normalization))
