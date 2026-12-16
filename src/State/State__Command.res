@@ -94,14 +94,13 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     ~handle=State__Response.handle(state, dispatchCommand, ...),
     request,
   ) => {
-    state.filledRange = None
+    state.filledRanges = []
     state.isInRefineOrGiveOperation = true
     await State__Connection.sendRequest(state, handle, request)
     state.isInRefineOrGiveOperation = false
-    switch state.filledRange {
-    | None => ()
-    | Some((index, start, lengthAfter)) =>
-      state.filledRange = None
+    let filledRanges = state.filledRanges
+    state.filledRanges = []
+    let highlight = async ((index, start, lengthAfter)) => {
       let end_ = Editor.Text.getAll(state.document)->String.length - lengthAfter
       // Cmd_highlight also reports the interaction points, which it does not change;
       // handling them like after a Load would renumber the goals, so skip them
@@ -125,6 +124,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         Highlight(index, start, end_),
       )
     }
+    let _ = await filledRanges->Array.map(range => () => highlight(range))->Util.Promise_.oneByOne
     commandHandled()
   }
   let header = View.Header.Plain(Command.toString(command))
