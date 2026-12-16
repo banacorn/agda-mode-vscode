@@ -90,14 +90,13 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
   }
   // Issue #77: highlighting sent during Give and Refine is skipped,
   // so ask Agda to highlight the filled text afterwards, like the Emacs mode does
-  let sendRefineOrGiveRequest = async request => {
+  let sendRefineOrGiveRequest = async (
+    ~handle=State__Response.handle(state, dispatchCommand, ...),
+    request,
+  ) => {
     state.filledRange = None
     state.isInRefineOrGiveOperation = true
-    await State__Connection.sendRequest(
-      state,
-      State__Response.handle(state, dispatchCommand, ...),
-      request
-    )
+    await State__Connection.sendRequest(state, handle, request)
     state.isInRefineOrGiveOperation = false
     switch state.filledRange {
     | None => ()
@@ -250,7 +249,23 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     }
   | Auto(normalization) =>
     switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
+    | None =>
+      // Agda sends one `GiveAction` per solved goal, and the next one arrives before the
+      // edits of the last one are done. VS Code rejects overlapping edits, so wait for them.
+      let previousGive = ref(Promise.resolve())
+      let handle = (response: Response.t) =>
+        switch response {
+        | GiveAction(_) =>
+          let previous = previousGive.contents
+          let give = async () => {
+            await previous
+            await State__Response.handle(state, dispatchCommand, response)
+          }
+          previousGive := give()
+          previousGive.contents
+        | _ => State__Response.handle(state, dispatchCommand, response)
+        }
+      await sendRefineOrGiveRequest(~handle, AutoAll(normalization))
     | Some(goal) => await sendAgdaRequest(Auto(normalization, goal))
     }
   | Case =>
