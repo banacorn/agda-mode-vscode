@@ -150,5 +150,27 @@ describe("agda-mode.auto", () => {
 
       await ctx->AgdaMode.quit
     })
+
+    Async.it("should handle no give action again when run again", async () => {
+      let ctx = await AgdaMode.makeAndLoad(filename)
+      let handled = ref([])
+      let unsubscribe = ctx.state.channels.responseHandled->Chan.on(response =>
+        switch response {
+        | GiveAction(index, _) => handled.contents->Array.push(index)->ignore
+        | _ => ()
+        }
+      )
+
+      await autoOutsideGoals(ctx, AsIs)
+      let first = handled.contents
+      handled := []
+      await autoOutsideGoals(ctx, AsIs)
+      let second = handled.contents
+      unsubscribe()
+
+      Assert.deepStrictEqual((first, second), ([0, 1, 3], []))
+
+      await ctx->AgdaMode.quit
+    })
   })
 })
