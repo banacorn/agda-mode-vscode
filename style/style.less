@@ -144,11 +144,17 @@
         color: @warning
     }
 
-    .agda-mode-header-connection-status {
+    .agda-mode-header-status {
+        display: flex;
+        gap: .5rem;
+        flex-shrink: 0;
+
         color: @foreground-subtle;
         font-size: 50%;
         // font-variant: small-caps;
-        
+    }
+
+    .agda-mode-header-connection-status {
         &.clickable {
             cursor: pointer;
             
