@@ -184,3 +184,46 @@ describe("agda-mode.give", () => {
     )
   })
 })
+
+describe("agda-mode.give through the expression prompt", () => {
+  let fixture = ref("")
+  Async.beforeEach(async () => fixture := (await File.read(Path.asset("Give.agda"))))
+  Async.afterEach(async () => {
+    // interruptPrompt opens a panel in the test host. Dispose it and close
+    // the restored fixture so later commands target their own editors.
+    Singleton.Panel.destroy()
+    await File.write(Path.asset("Give.agda"), fixture.contents)
+    let _ = await VSCode.Commands.executeCommand0("workbench.action.closeAllEditors")
+  })
+
+  Async.it("should give a prompted expression longer than the empty goal", async () => {
+    let ctx = await AgdaMode.makeAndLoad("Give.agda")
+    Editor.Cursor.set(ctx.state.editor, VSCode.Position.make(7, 14))
+
+    let command = executeCommand("agda-mode.give")
+    let rec submitPrompt = async attempts => {
+      switch ctx.state.panelCache.prompt {
+      | Some((_, _, callback)) => await callback(PromptSuccess("suc y"))
+      | None if attempts == 0 => Assert.fail("the Give prompt was never opened")
+      | None =>
+        await wait(5)
+        await submitPrompt(attempts - 1)
+      }
+    }
+    try {
+      await submitPrompt(1000)
+    } catch {
+    | exn =>
+      await State__View.Panel.interruptPrompt(ctx.state)
+      let _ = await command
+      raise(exn)
+    }
+    // The callback handles the input, but the webview is still waiting.
+    await State__View.Panel.interruptPrompt(ctx.state)
+    let _ = await command
+    Assert.deepStrictEqual(
+      ctx.state.document->VSCode.TextDocument.lineAt(7)->VSCode.TextLine.text,
+      "zero + y = suc y",
+    )
+  })
+})
