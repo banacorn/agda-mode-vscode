@@ -167,32 +167,8 @@ let rec handle = async (
         state.tokens->Tokens.addJSONFilePath(filepath)
       }
     | ClearHighlighting => state.tokens->Tokens.reset
-    | Status(_checked, _displayImplicit, _displayIrrelevant) => // display(
-      //   "Status",
-      //   Some(
-      //     "Typechecked: "
-      //     ++ string_of_bool(checked)
-      //     ++ "\nDisplay implicit arguments: "
-      //     ++ string_of_bool(displayImplicit),
-      //   ),
-      // ),
-      ()
-
-    // if (displayImplicit || checked) {
-    //   [
-    //     display(
-    //       "Status",
-    //       Some(
-    //         "Typechecked: "
-    //         ++ string_of_bool(checked)
-    //         ++ "\nDisplay implicit arguments: "
-    //         ++ string_of_bool(displayImplicit),
-    //       ),
-    //     ),
-    //   ];
-    // } else {
-    //   [];
-    // }
+    | Status(_checked, displayImplicit, displayIrrelevant) =>
+      await State__View.Panel.setArgumentVisibility(state, displayImplicit, displayIrrelevant)
     | JumpToError(filepath, offset) =>
       // only jump to site of error
       // when it's on the same file
