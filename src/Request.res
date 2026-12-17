@@ -3,6 +3,8 @@ type t =
   | Compile
   | ToggleDisplayOfImplicitArguments
   | ToggleDisplayOfIrrelevantArguments
+  | SetDisplayOfImplicitArguments(bool)
+  | SetDisplayOfIrrelevantArguments(bool)
   | ShowConstraints(Command.Normalization.t)
   | SolveConstraints(Command.Normalization.t, Goal.t)
   | SolveConstraintsGlobal(Command.Normalization.t)
@@ -39,6 +41,8 @@ let toString = x =>
   | Compile => "Compile"
   | ToggleDisplayOfImplicitArguments => "ToggleDisplayOfImplicitArguments"
   | ToggleDisplayOfIrrelevantArguments => "ToggleDisplayOfIrrelevantArguments"
+  | SetDisplayOfImplicitArguments(_) => "SetDisplayOfImplicitArguments"
+  | SetDisplayOfIrrelevantArguments(_) => "SetDisplayOfIrrelevantArguments"
   | ShowConstraints(_) => "ShowConstraints"
   | SolveConstraints(_, _) => "SolveConstraints"
   | SolveConstraintsGlobal(_) => "SolveConstraintsGlobal"
@@ -111,6 +115,12 @@ let encode = (
   | ToggleDisplayOfImplicitArguments => `${commonPart(NonInteractive)}( ToggleImplicitArgs )`
 
   | ToggleDisplayOfIrrelevantArguments => `${commonPart(NonInteractive)}( ToggleIrrelevantArgs )`
+
+  | SetDisplayOfImplicitArguments(shown) =>
+    `${commonPart(NonInteractive)}( ShowImplicitArgs ${shown ? "True" : "False"} )`
+
+  | SetDisplayOfIrrelevantArguments(shown) =>
+    `${commonPart(NonInteractive)}( ShowIrrelevantArgs ${shown ? "True" : "False"} )`
 
   | ShowConstraints(normalization) =>
     if Util.Version.gte(version, "2.9.0") {

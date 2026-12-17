@@ -160,6 +160,10 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
   | Compile => await sendAgdaRequest(Compile)
   | ToggleDisplayOfImplicitArguments => await sendAgdaRequest(ToggleDisplayOfImplicitArguments)
   | ToggleDisplayOfIrrelevantArguments => await sendAgdaRequest(ToggleDisplayOfIrrelevantArguments)
+  | SetDisplayOfImplicitArguments(shown) =>
+    await sendAgdaRequest(SetDisplayOfImplicitArguments(shown))
+  | SetDisplayOfIrrelevantArguments(shown) =>
+    await sendAgdaRequest(SetDisplayOfIrrelevantArguments(shown))
   | ShowConstraints(normalization) => await sendAgdaRequest(ShowConstraints(normalization))
   | SolveConstraints(normalization) =>
     switch state.goals->Goals.getGoalAtCursor(state.editor) {
