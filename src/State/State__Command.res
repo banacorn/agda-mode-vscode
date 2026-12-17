@@ -219,6 +219,12 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     | Some(goal) =>
       await sendRefineOrGiveRequest(Refine(goal))
     }
+  | RefinePatternLambda =>
+    switch Goals.getGoalAtCursor(state.goals, state.editor) {
+    | None => await State__View.Panel.displayOutOfGoalError(state)
+    | Some(goal) =>
+      await sendRefineOrGiveRequest(RefinePatternLambda(goal))
+    }
   | ElaborateAndGive(normalization) => {
       let placeholder = Some("expression to elaborate and give:")
       switch Goals.getGoalAtCursor(state.goals, state.editor) {

@@ -698,6 +698,11 @@
 				"category": "Agda"
 			},
 			{
+				"command": "agda-mode.refine[PatternLambda]",
+				"title": "Refine (pattern-matching lambda)",
+				"category": "Agda"
+			},
+			{
 				"command": "agda-mode.elaborate-and-give[Simplified]",
 				"title": "Elaborate and give (simplified)",
 				"category": "Agda"
@@ -1142,6 +1147,12 @@
 				"command": "agda-mode.refine",
 				"key": "ctrl+c ctrl+r",
 				"mac": "ctrl+c ctrl+r",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.refine[PatternLambda]",
+				"key": "ctrl+u ctrl+c ctrl+r",
+				"mac": "ctrl+u ctrl+c ctrl+r",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
 			},
 			{
