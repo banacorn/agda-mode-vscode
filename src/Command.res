@@ -79,6 +79,7 @@ type t =
   | PreviousGoal
   | SearchAbout(Normalization.t) // agda2-maybe-normalised
   | Give
+  | GiveForce
   | Refine
   | RefinePatternLambda
   | ElaborateAndGive(Normalization.t) // agda2-maybe-normalised
@@ -129,6 +130,7 @@ let names: array<(t, string)> = [
   (SearchAbout(Normalised), "search-about[Normalised]"),
   (SearchAbout(HeadNormal), "search-about[HeadNormal]"),
   (Give, "give"),
+  (GiveForce, "give[Force]"),
   (Refine, "refine"),
   (RefinePatternLambda, "refine[PatternLambda]"),
   (ElaborateAndGive(Simplified), "elaborate-and-give[Simplified]"),
@@ -211,6 +213,7 @@ let toKeybinding = x =>
   | PreviousGoal => "previous-goal"
   | SearchAbout(normalization) => "search-about[" ++ Normalization.encode(normalization) ++ "]"
   | Give => "give"
+  | GiveForce => "give[Force]"
   | Refine => "refine"
   | RefinePatternLambda => "refine[PatternLambda]"
   | ElaborateAndGive(normalization) =>
@@ -269,6 +272,7 @@ let toString = x =>
   | PreviousGoal => "Previous goal"
   | SearchAbout(normalization) => "Search about " ++ Normalization.toString(normalization)
   | Give => "Give"
+  | GiveForce => "Give (force)"
   | Refine => "Refine"
   | RefinePatternLambda => "Refine (pattern-matching lambda)"
   | ElaborateAndGive(normalization) =>
