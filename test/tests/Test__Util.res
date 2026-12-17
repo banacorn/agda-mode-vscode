@@ -350,6 +350,89 @@ module GoalNumberDecorations = {
   }
 }
 
+// A stand-in for the panel, for reading what the extension sends to it. It
+// replaces the webview that `WebviewPanel` would create, and reports
+// `Initialized` at once, so every event is recorded by the time the promise of
+// the operation that sends it resolves, with no real webview to wait for.
+module FakePanel = {
+  type t
+
+  let install: unit => t = %raw(`function() {
+    const vscode = require("vscode");
+    const originalCreateWebviewPanel = vscode.window.createWebviewPanel;
+    const messages = [];
+    const disposable = { dispose: function() {} };
+    let receive = null;
+
+    vscode.window.createWebviewPanel = function() {
+      return {
+        webview: {
+          cspSource: "",
+          html: "",
+          asWebviewUri: function(uri) { return uri; },
+          onDidReceiveMessage: function(callback) {
+            receive = callback;
+            return disposable;
+          },
+          postMessage: function(message) {
+            messages.push(message);
+            return Promise.resolve(true);
+          },
+        },
+        onDidDispose: function() { return disposable; },
+        dispose: function() {},
+        reveal: function() {},
+      };
+    };
+
+    return {
+      send: function(json) { receive(json); },
+      messages: function() { return messages.slice(); },
+      restore: function() {
+        vscode.window.createWebviewPanel = originalCreateWebviewPanel;
+      },
+    };
+  }`)
+
+  // sends a message from the panel to the extension
+  @send external send: (t, JSON.t) => unit = "send"
+  @send external messages: t => array<string> = "messages"
+  @send external restore: t => unit = "restore"
+
+  // the events sent to the panel so far
+  let events = (self): array<View.EventToView.t> =>
+    self
+    ->messages
+    ->Array.filterMap(message =>
+      switch JsonCombinators.Json.decode(
+        JSON.parseExn(message),
+        View.RequestOrEventToView.decode,
+      ) {
+      | Ok(Event(event)) => Some(event)
+      | Ok(Request(_)) => None
+      | Error(error) => raise(Failure("Cannot decode a message to the panel: " ++ error))
+      }
+    )
+
+  let withInstalled = async f => {
+    Singleton.Panel.destroy()
+    let panel = install()
+    let result = try {
+      let _ = Singleton.Panel.make(Path.extensionUri)
+      panel->send(View.ResponseOrEventFromView.encode(Event(Initialized)))
+      Ok(await f(panel))
+    } catch {
+    | exn => Error(exn)
+    }
+    Singleton.Panel.destroy()
+    panel->restore
+    switch result {
+    | Ok(value) => value
+    | Error(exn) => raise(exn)
+    }
+  }
+}
+
 module Strings = {
   // trim and replace all occurrences of line breaks with "\n"
   let normalize = string => {
