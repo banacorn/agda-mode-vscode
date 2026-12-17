@@ -125,4 +125,61 @@ describe("Keybindings", () => {
       ],
     )
   })
+
+  describe("Refine", () => {
+    This.timeout(OS.onUnix ? 4000 : 20000)
+    let filename = "RefinePatternLambda.agda"
+    let fileContent = ref("")
+    Async.beforeEach(async () => fileContent := (await File.read(Path.asset(filename))))
+    Async.afterEach(async () => await File.write(Path.asset(filename), fileContent.contents))
+
+    Async.it(
+      "should introduce a pattern-matching lambda with C-u C-c C-r, and a plain one with C-c C-r",
+      async () => {
+        let keybindings = await readKeybindings()
+        let ctx = await AgdaMode.makeAndLoad(filename)
+
+        // run the command bound to the chord, if any, with the cursor in a goal
+        let press = async (chord, line, column) => {
+          let editor = await File.open_(ctx.filepath)
+          Editor.Cursor.set(editor, VSCode.Position.make(line, column))
+          let command =
+            keybindings
+            ->Array.find(keybinding => keybinding->getString("key") == Some(chord))
+            ->Option.flatMap(keybinding => keybinding->getString("command"))
+          switch command {
+          | Some(command) =>
+            let _ = await executeCommand(command)
+          | None => ()
+          }
+        }
+
+        await press("ctrl+c ctrl+r", 10, 11)
+        await press("ctrl+u ctrl+c ctrl+r", 13, 18)
+        await press("ctrl+c ctrl+r", 16, 12)
+        await press("ctrl+u ctrl+c ctrl+r", 19, 19)
+
+        let lines =
+          Editor.Text.getAll(ctx.state.document)
+          ->String.splitByRegExp(%re("/\r?\n/"))
+          ->Array.filterMap(line => line)
+        let definitions = [10, 13, 16, 19]->Array.filterMap(line => lines[line])
+        let goals = Goals.serializeGoals(ctx.state.goals)
+        Assert.deepStrictEqual(
+          (definitions, goals),
+          (
+            [
+              "intro = λ x → {!   !}",
+              "introPattern = λ { x → {!   !} }",
+              "refine = not",
+              "refinePattern = not",
+            ],
+            ["#4 [11:15-22)", "#5 [14:24-31)"],
+          ),
+        )
+
+        await ctx->AgdaMode.quit
+      },
+    )
+  })
 })
