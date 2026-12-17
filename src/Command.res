@@ -72,6 +72,8 @@ type t =
   | Compile
   | ToggleDisplayOfImplicitArguments
   | ToggleDisplayOfIrrelevantArguments
+  | SetDisplayOfImplicitArguments(bool)
+  | SetDisplayOfIrrelevantArguments(bool)
   | ShowConstraints(Normalization.t)
   | SolveConstraints(Normalization.t) // agda2-maybe-normalised-toplevel-asis-noprompt
   | ShowGoals(Normalization.t) // agda2-maybe-normalised-toplevel-asis-noprompt
@@ -110,6 +112,10 @@ let names: array<(t, string)> = [
   (Compile, "compile"),
   (ToggleDisplayOfImplicitArguments, "toggle-display-of-implicit-arguments"),
   (ToggleDisplayOfIrrelevantArguments, "toggle-display-of-irrelevant-arguments"),
+  (SetDisplayOfImplicitArguments(true), "show-implicit-arguments"),
+  (SetDisplayOfImplicitArguments(false), "hide-implicit-arguments"),
+  (SetDisplayOfIrrelevantArguments(true), "show-irrelevant-arguments"),
+  (SetDisplayOfIrrelevantArguments(false), "hide-irrelevant-arguments"),
   (ShowConstraints(AsIs), "show-constraints[AsIs]"),
   (ShowConstraints(Simplified), "show-constraints[Simplified]"),
   (ShowConstraints(Instantiated), "show-constraints[Instantiated]"),
@@ -205,6 +211,10 @@ let toKeybinding = x =>
   | Compile => "compile"
   | ToggleDisplayOfImplicitArguments => "toggle-display-of-implicit-arguments"
   | ToggleDisplayOfIrrelevantArguments => "toggle-display-of-irrelevant-arguments"
+  | SetDisplayOfImplicitArguments(true) => "show-implicit-arguments"
+  | SetDisplayOfImplicitArguments(false) => "hide-implicit-arguments"
+  | SetDisplayOfIrrelevantArguments(true) => "show-irrelevant-arguments"
+  | SetDisplayOfIrrelevantArguments(false) => "hide-irrelevant-arguments"
   | ShowConstraints(normalization) => "show-constraints[" ++ Normalization.encode(normalization) ++ "]"
   | SolveConstraints(normalization) =>
     "solve-constraints[" ++ Normalization.encode(normalization) ++ "]"
@@ -265,6 +275,10 @@ let toString = x =>
   | Compile => "Compile"
   | ToggleDisplayOfImplicitArguments => "Toggle display of hidden arguments"
   | ToggleDisplayOfIrrelevantArguments => "Toggle display of irrelevant arguments"
+  | SetDisplayOfImplicitArguments(true) => "Show implicit arguments"
+  | SetDisplayOfImplicitArguments(false) => "Hide implicit arguments"
+  | SetDisplayOfIrrelevantArguments(true) => "Show irrelevant arguments"
+  | SetDisplayOfIrrelevantArguments(false) => "Hide irrelevant arguments"
   | ShowConstraints(normalization) => "Show constraints" ++ Normalization.toString(normalization)
   | SolveConstraints(normalization) => "Solve constraints " ++ Normalization.toString(normalization)
   | ShowGoals(normalization) => "Show goals" ++ Normalization.toString(normalization)

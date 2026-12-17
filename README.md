@@ -44,6 +44,10 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | quit and restart                        | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-r</kbd> |
 | toggle display of hidden arguments      | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-h</kbd> |
 | toggle display of irrelevant arguments  | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-i</kbd> |
+| show implicit arguments                 | <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-h</kbd> |
+| hide implicit arguments                 | <kbd>C-u</kbd> <kbd>0</kbd> <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-h</kbd> |
+| show irrelevant arguments               | <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-i</kbd> |
+| hide irrelevant arguments               | <kbd>C-u</kbd> <kbd>0</kbd> <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-i</kbd> |
 | show constraints 🎚[^1]                  | <kbd>C-c</kbd> <kbd>C-=</kbd> |
 | solve constraints 🎚                     | <kbd>C-c</kbd> <kbd>C-s</kbd> |
 | show all goals 🎚                        | <kbd>C-c</kbd> <kbd>C-?</kbd> |

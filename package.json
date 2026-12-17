@@ -593,6 +593,26 @@
 				"category": "Agda"
 			},
 			{
+				"command": "agda-mode.show-implicit-arguments",
+				"title": "Show implicit arguments",
+				"category": "Agda"
+			},
+			{
+				"command": "agda-mode.hide-implicit-arguments",
+				"title": "Hide implicit arguments",
+				"category": "Agda"
+			},
+			{
+				"command": "agda-mode.show-irrelevant-arguments",
+				"title": "Show irrelevant arguments",
+				"category": "Agda"
+			},
+			{
+				"command": "agda-mode.hide-irrelevant-arguments",
+				"title": "Hide irrelevant arguments",
+				"category": "Agda"
+			},
+			{
 				"command": "agda-mode.show-constraints[AsIs]",
 				"title": "Show constraints (returned as is)",
 				"category": "Agda"
@@ -1008,6 +1028,30 @@
 				"command": "agda-mode.toggle-display-of-irrelevant-arguments",
 				"key": "ctrl+c ctrl+x ctrl+i",
 				"mac": "ctrl+c ctrl+x ctrl+i",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.show-implicit-arguments",
+				"key": "ctrl+u ctrl+c ctrl+x ctrl+h",
+				"mac": "ctrl+u ctrl+c ctrl+x ctrl+h",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.hide-implicit-arguments",
+				"key": "ctrl+u 0 ctrl+c ctrl+x ctrl+h",
+				"mac": "ctrl+u 0 ctrl+c ctrl+x ctrl+h",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.show-irrelevant-arguments",
+				"key": "ctrl+u ctrl+c ctrl+x ctrl+i",
+				"mac": "ctrl+u ctrl+c ctrl+x ctrl+i",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.hide-irrelevant-arguments",
+				"key": "ctrl+u 0 ctrl+c ctrl+x ctrl+i",
+				"mac": "ctrl+u 0 ctrl+c ctrl+x ctrl+i",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
 			},
 			{
