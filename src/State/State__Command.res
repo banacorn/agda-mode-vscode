@@ -201,13 +201,17 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
             placeholder: Some("expression to give:"),
             value: None,
           },
-          async expr =>
-            if expr == "" {
-              await sendRefineOrGiveRequest(Give(goal))
-            } else {
+          async expr => {
+            if expr != "" {
+              // Inserting the prompted expression can change the goal's range.
               await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await sendRefineOrGiveRequest(Give(goal))
-            },
+              await state.goals->Goals.waitUntilNotBusy
+            }
+            switch Goals.getGoalByIndex(state.goals, goal.index) {
+            | None => await State__View.Panel.displayOutOfGoalError(state)
+            | Some(updatedGoal) => await sendRefineOrGiveRequest(Give(updatedGoal))
+            }
+          },
         )
       } else {
         await sendRefineOrGiveRequest(Give(goal))
