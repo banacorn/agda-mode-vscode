@@ -222,4 +222,57 @@ describe("Keybindings", () => {
       },
     )
   })
+
+  describe("Display of arguments", () => {
+    // the statuses Agda reports after each press of the chords, in a file with open goals,
+    // which Agda never reports as checked
+    let pressAndCollectStatuses = async chords => {
+      let keybindings = await readKeybindings()
+      let ctx = await AgdaMode.makeAndLoad("GiveForce.agda")
+
+      let statuses = []
+      let stopListening = ctx.state.channels.responseHandled->Chan.on(response =>
+        switch response {
+        | Status(_, _, _) => statuses->Array.push(response)
+        | _ => ()
+        }
+      )
+      for i in 0 to Array.length(chords) - 1 {
+        await press(ctx, keybindings, chords[i]->Option.getExn, 6, 14)
+      }
+      stopListening()
+
+      await ctx->AgdaMode.quit
+      statuses
+    }
+
+    // each chord is pressed twice, as setting a flag again must not toggle it
+    Async.it("should show implicit arguments with C-u and hide them with C-u 0", async () => {
+      let show = "ctrl+u ctrl+c ctrl+x ctrl+h"
+      let hide = "ctrl+u 0 ctrl+c ctrl+x ctrl+h"
+      Assert.deepStrictEqual(
+        await pressAndCollectStatuses([show, show, hide, hide]),
+        [
+          Response.Status(false, true, false),
+          Status(false, true, false),
+          Status(false, false, false),
+          Status(false, false, false),
+        ],
+      )
+    })
+
+    Async.it("should show irrelevant arguments with C-u and hide them with C-u 0", async () => {
+      let show = "ctrl+u ctrl+c ctrl+x ctrl+i"
+      let hide = "ctrl+u 0 ctrl+c ctrl+x ctrl+i"
+      Assert.deepStrictEqual(
+        await pressAndCollectStatuses([show, show, hide, hide]),
+        [
+          Response.Status(false, false, true),
+          Status(false, false, true),
+          Status(false, false, false),
+          Status(false, false, false),
+        ],
+      )
+    })
+  })
 })
