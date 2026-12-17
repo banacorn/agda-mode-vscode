@@ -9,6 +9,7 @@ type t =
   | ShowGoals(Command.Normalization.t)
   | SearchAbout(Command.Normalization.t, string)
   | Give(Goal.t)
+  | GiveForce(Goal.t)
   | Refine(Goal.t)
   | RefinePatternLambda(Goal.t)
   | ElaborateAndGive(Command.Normalization.t, string, Goal.t)
@@ -44,6 +45,7 @@ let toString = x =>
   | ShowGoals(_) => "ShowGoals"
   | SearchAbout(_, _) => "SearchAbout"
   | Give(_) => "Give"
+  | GiveForce(_) => "GiveForce"
   | Refine(_) => "Refine"
   | RefinePatternLambda(_) => "RefinePatternLambda"
   | ElaborateAndGive(_, _, _) => "ElaborateAndGive"
@@ -142,6 +144,13 @@ let encode = (
     let range = buildRange(goal)
     let content = buildContent(goal)
     `${commonPart(NonInteractive)}( Cmd_give WithoutForce ${goal.indexString} ${range} "${content}" )`
+
+  // like `Give`, but Agda skips the termination recheck of the surrounding function
+  // and the double check of the elaborated term
+  | GiveForce(goal) =>
+    let range = buildRange(goal)
+    let content = buildContent(goal)
+    `${commonPart(NonInteractive)}( Cmd_give WithForce ${goal.indexString} ${range} "${content}" )`
 
   | Refine(goal) =>
     let index: string = string_of_int(goal.index)

@@ -188,7 +188,8 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       {body: None, placeholder: Some("name:"), value: None},
       expr => sendAgdaRequest(SearchAbout(normalization, expr)),
     )
-  | Give =>
+  | Give | GiveForce =>
+    let makeRequest = goal => command == GiveForce ? Request.GiveForce(goal) : Give(goal)
     switch state.goals->Goals.getGoalAtCursor(state.editor) {
     | None => await State__View.Panel.displayOutOfGoalError(state)
     | Some(goal) =>
@@ -209,12 +210,12 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
             }
             switch Goals.getGoalByIndex(state.goals, goal.index) {
             | None => await State__View.Panel.displayOutOfGoalError(state)
-            | Some(updatedGoal) => await sendRefineOrGiveRequest(Give(updatedGoal))
+            | Some(updatedGoal) => await sendRefineOrGiveRequest(makeRequest(updatedGoal))
             }
           },
         )
       } else {
-        await sendRefineOrGiveRequest(Give(goal))
+        await sendRefineOrGiveRequest(makeRequest(goal))
       }
     }
   | Refine =>

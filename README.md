@@ -64,6 +64,7 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | Command                                 |             Keymap              |
 | :-------------------------------------- | :-----------------------------: |
 | give (fill goal)                        | <kbd>C-c</kbd> <kbd>C-SPC</kbd> |
+| give with force[^2]                     | <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-SPC</kbd> |
 | refine                                  |  <kbd>C-c</kbd> <kbd>C-r</kbd>  |
 | refine with a pattern-matching lambda    |  <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-r</kbd>  |
 | elaborate and give 🎚                    |  <kbd>C-c</kbd> <kbd>C-m</kbd>  |
@@ -79,6 +80,8 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | module contents 🎚                       |  <kbd>C-c</kbd> <kbd>C-o</kbd>  |
 | compute normal form 🎚                   | <kbd>C-c</kbd> <kbd>C-n</kbd> |
 | why in scope                            |  <kbd>C-c</kbd> <kbd>C-w</kbd>  |
+
+[^2]: Agda still type-checks the expression, but does not recheck the termination of the surrounding function or double-check the elaborated term. Reload the file to run all checks.
 
 ### Commands yet to be implemented
 

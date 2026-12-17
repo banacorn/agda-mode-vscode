@@ -693,6 +693,11 @@
 				"category": "Agda"
 			},
 			{
+				"command": "agda-mode.give[Force]",
+				"title": "Give (force: skip the termination recheck and double check)",
+				"category": "Agda"
+			},
+			{
 				"command": "agda-mode.refine",
 				"title": "Refine",
 				"category": "Agda"
@@ -1141,6 +1146,12 @@
 				"command": "agda-mode.give",
 				"key": "ctrl+c ctrl+space",
 				"mac": "ctrl+c ctrl+space",
+				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
+			},
+			{
+				"command": "agda-mode.give[Force]",
+				"key": "ctrl+u ctrl+c ctrl+space",
+				"mac": "ctrl+u ctrl+c ctrl+space",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !editorHasSelection && editorTextFocus"
 			},
 			{
