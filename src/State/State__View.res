@@ -10,6 +10,8 @@ module type Panel = {
   let displayOutOfGoalError: State.t => promise<unit>
   let displayConnectionError: (State.t, Connection__Error.t) => promise<unit>
   let displayConnectionStatus: (State.t, option<Core.t>) => promise<unit>
+  // whether Agda displays implicit and irrelevant arguments
+  let setArgumentVisibility: (State.t, bool, bool) => promise<unit>
   // Input Method
   let updateIM: (State.t, View.EventToView.InputMethod.t) => promise<unit>
   let updatePromptIM: (State.t, string) => promise<unit>
@@ -56,6 +58,10 @@ module Panel: Panel = {
     }
     sendEvent(state, SetConnectionStatus(string))
   }
+
+  // tell the panel which arguments Agda displays
+  let setArgumentVisibility = (state, implicit, irrelevant) =>
+    sendEvent(state, SetArgumentVisibility(implicit, irrelevant))
 
   // update the Input Method
   let updateIM = (state, event) => sendEvent(state, InputMethod(event))
