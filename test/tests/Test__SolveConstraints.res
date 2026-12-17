@@ -85,5 +85,14 @@ describe("agda-mode.solve-constraints", () => {
     Async.it("Simplified should give the simplified solution", async () => {
       Assert.deepStrictEqual(await solveAt(Simplified), [[(0, "z")]])
     })
+
+    Async.it("should fill the goal with a solution longer than it", async () => {
+      let ctx = await AgdaMode.makeAndLoad("SolveOne.agda")
+      await AgdaMode.execute(ctx, SolveConstraints(AsIs), ~cursor=VSCode.Position.make(14, 8))
+      let line = ctx.state.document->VSCode.TextDocument.lineAt(14)->VSCode.TextLine.text
+      let goalsLeft = ctx.state.goals->Goals.size
+      await ctx->AgdaMode.quit
+      Assert.deepStrictEqual((line, goalsLeft), ("x = t (f (s z))", 0))
+    })
   })
 })
