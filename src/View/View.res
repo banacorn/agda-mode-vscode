@@ -127,6 +127,7 @@ module EventToView = {
     | Display(Header.t, Body.t)
     | Append(Header.t, Body.t) // append instead of flushing the old Body.t
     | SetConnectionStatus(string)
+    | SetArgumentVisibility(bool, bool) // whether Agda displays implicit and irrelevant arguments
     | PromptInterrupt
     | PromptIMUpdate(string)
     | InputMethod(InputMethod.t)
@@ -138,6 +139,8 @@ module EventToView = {
     | Display(header, _body) => "Display " ++ Header.toString(header)
     | Append(header, _body) => "Append " ++ Header.toString(header)
     | SetConnectionStatus(status) => "SetConnectionStatus " ++ status
+    | SetArgumentVisibility(implicit, irrelevant) =>
+      "SetArgumentVisibility " ++ string_of_bool(implicit) ++ " " ++ string_of_bool(irrelevant)
     | PromptInterrupt => "PromptInterrupt"
     | PromptIMUpdate(s) => "PromptIMUpdate " ++ s
     | InputMethod(_) => "InputMethod"
@@ -158,6 +161,13 @@ module EventToView = {
           tuple2(Header.decode, array(Item.decode))->map(((header, body)) => Append(header, body)),
         )
       | "SetConnectionStatus" => Payload(string->map(text => SetConnectionStatus(text)))
+      | "SetArgumentVisibility" =>
+        Payload(
+          pair(bool, bool)->map(((implicit, irrelevant)) => SetArgumentVisibility(
+            implicit,
+            irrelevant,
+          )),
+        )
       | "PromptInterrupt" => TagOnly(PromptInterrupt)
       | "PromptIMUpdate" => Payload(string->map(text => PromptIMUpdate(text)))
       | "InputMethod" => Payload(InputMethod.decode->map(payload => InputMethod(payload)))
@@ -177,6 +187,8 @@ module EventToView = {
       | Append(header, body) =>
         Payload("Append", tuple2(Header.encode, array(Item.encode))((header, body)))
       | SetConnectionStatus(text) => Payload("SetConnectionStatus", string(text))
+      | SetArgumentVisibility(implicit, irrelevant) =>
+        Payload("SetArgumentVisibility", pair(bool, bool)((implicit, irrelevant)))
       | PromptInterrupt => TagOnly("PromptInterrupt")
       | PromptIMUpdate(text) => Payload("PromptIMUpdate", string(text))
       | InputMethod(payload) => Payload("InputMethod", InputMethod.encode(payload))

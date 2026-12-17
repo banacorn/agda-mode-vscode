@@ -111,6 +111,7 @@ let make = (
       setHeader(_ => header)
       setBody(old => Array.concat(old, body)) // append instead of flush
     | SetConnectionStatus(text) => setConnectionStatus(_ => text)
+    | SetArgumentVisibility(_, _) => ()
     | ConfigurationChange(n) =>
       onSubmit(None)
       setFontSize(n)
