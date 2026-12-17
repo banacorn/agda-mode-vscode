@@ -10,6 +10,7 @@ type t =
   | SearchAbout(Command.Normalization.t, string)
   | Give(Goal.t)
   | Refine(Goal.t)
+  | RefinePatternLambda(Goal.t)
   | ElaborateAndGive(Command.Normalization.t, string, Goal.t)
   | Auto(Command.Normalization.t, Goal.t)
   | AutoAll(Command.Normalization.t)
@@ -44,6 +45,7 @@ let toString = x =>
   | SearchAbout(_, _) => "SearchAbout"
   | Give(_) => "Give"
   | Refine(_) => "Refine"
+  | RefinePatternLambda(_) => "RefinePatternLambda"
   | ElaborateAndGive(_, _, _) => "ElaborateAndGive"
   | Auto(_) => "Auto"
   | AutoAll(_) => "AutoAll"
@@ -146,6 +148,13 @@ let encode = (
     let content: string = buildContent(goal)
     let range: string = buildRange(goal)
     `${commonPart(NonInteractive)}( Cmd_refine_or_intro False ${index} ${range} "${content}" )`
+
+  // like `Refine`, but fills an empty function goal with `λ { x → ? }` instead of `λ x → ?`
+  | RefinePatternLambda(goal) =>
+    let index: string = string_of_int(goal.index)
+    let content: string = buildContent(goal)
+    let range: string = buildRange(goal)
+    `${commonPart(NonInteractive)}( Cmd_refine_or_intro True ${index} ${range} "${content}" )`
 
   | ElaborateAndGive(normalization, expr, goal) =>
     let index = string_of_int(goal.index)

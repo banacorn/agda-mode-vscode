@@ -65,6 +65,7 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | :-------------------------------------- | :-----------------------------: |
 | give (fill goal)                        | <kbd>C-c</kbd> <kbd>C-SPC</kbd> |
 | refine                                  |  <kbd>C-c</kbd> <kbd>C-r</kbd>  |
+| refine with a pattern-matching lambda    |  <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-r</kbd>  |
 | elaborate and give 🎚                    |  <kbd>C-c</kbd> <kbd>C-m</kbd>  |
 | auto 🎚                                  |  <kbd>C-c</kbd> <kbd>C-a</kbd>  |
 | case split                              |  <kbd>C-c</kbd> <kbd>C-c</kbd>  |

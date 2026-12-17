@@ -80,6 +80,7 @@ type t =
   | SearchAbout(Normalization.t) // agda2-maybe-normalised
   | Give
   | Refine
+  | RefinePatternLambda
   | ElaborateAndGive(Normalization.t) // agda2-maybe-normalised
   | Auto(Normalization.t) // agda2-maybe-normalised-asis
   | Case
@@ -129,6 +130,7 @@ let names: array<(t, string)> = [
   (SearchAbout(HeadNormal), "search-about[HeadNormal]"),
   (Give, "give"),
   (Refine, "refine"),
+  (RefinePatternLambda, "refine[PatternLambda]"),
   (ElaborateAndGive(Simplified), "elaborate-and-give[Simplified]"),
   (ElaborateAndGive(Instantiated), "elaborate-and-give[Instantiated]"),
   (ElaborateAndGive(Normalised), "elaborate-and-give[Normalised]"),
@@ -210,6 +212,7 @@ let toKeybinding = x =>
   | SearchAbout(normalization) => "search-about[" ++ Normalization.encode(normalization) ++ "]"
   | Give => "give"
   | Refine => "refine"
+  | RefinePatternLambda => "refine[PatternLambda]"
   | ElaborateAndGive(normalization) =>
     "elaborate-and-give[" ++ Normalization.encode(normalization) ++ "]"
   | Auto(normalization) => "auto[" ++ Normalization.encode(normalization) ++ "]"
@@ -267,6 +270,7 @@ let toString = x =>
   | SearchAbout(normalization) => "Search about " ++ Normalization.toString(normalization)
   | Give => "Give"
   | Refine => "Refine"
+  | RefinePatternLambda => "Refine (pattern-matching lambda)"
   | ElaborateAndGive(normalization) =>
     "Elaborate and give " ++ Normalization.toString(normalization)
   | Auto(normalization) => "Auto " ++ Normalization.toString(normalization)
