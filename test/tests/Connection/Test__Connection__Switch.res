@@ -1449,6 +1449,25 @@ describe("Connection__Switch", () => {
         },
       )
 
+      Async.it("should clear the shown arguments of the previous Agda", async () => {
+        let state = createTestStateWithPlatform(makeMockPlatformWithBareCommands())
+
+        let events = await Test__Util.FakePanel.withInstalled(async panel => {
+          await Connection.switchCandidate(state, "agda")
+          panel->Test__Util.FakePanel.events
+        })
+
+        Assert.deepStrictEqual(
+          events->Array.filter(event =>
+            switch event {
+            | SetArgumentVisibility(_, _) => true
+            | _ => false
+            }
+          ),
+          [View.EventToView.SetArgumentVisibility(false, false)],
+        )
+      })
+
       Async.it(
         "should write switch metadata under resolved identity for bare command selection",
         async () => {
