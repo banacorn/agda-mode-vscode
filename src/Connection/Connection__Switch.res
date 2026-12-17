@@ -304,6 +304,8 @@ let switchAgdaVersion = async (state: State.t, selectedPath: string) => {
     try {
       Util.log("[ debug ] switchAgdaVersion: connection succeeded", Core.toString(conn))
       await Registry__Connection.shutdown()
+      // the new Agda starts with both hidden
+      await State__View.Panel.setArgumentVisibility(state, false, false)
 
       await Memento.PreferredCandidate.set(state.memento, Some(selectedPath))
 
