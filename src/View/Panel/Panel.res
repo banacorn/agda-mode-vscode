@@ -7,6 +7,8 @@ let make = (
 ) => {
   let (header, setHeader) = React.useState(() => View.Header.Plain("Loading ..."))
   let (connectionStatus, setConnectionStatus) = React.useState(() => "")
+  // whether Agda displays implicit and irrelevant arguments
+  let (argumentVisibility, setArgumentVisibility) = React.useState(() => (false, false))
   let (body, setBody) = React.useState(() => [])
   // save Header & Body up
   // so that we can restore them if the prompt is interrupted
@@ -111,7 +113,8 @@ let make = (
       setHeader(_ => header)
       setBody(old => Array.concat(old, body)) // append instead of flush
     | SetConnectionStatus(text) => setConnectionStatus(_ => text)
-    | SetArgumentVisibility(_, _) => ()
+    | SetArgumentVisibility(implicit, irrelevant) =>
+      setArgumentVisibility(_ => (implicit, irrelevant))
     | ConfigurationChange(n) =>
       onSubmit(None)
       setFontSize(n)
@@ -132,7 +135,12 @@ let make = (
     <View.EventFromView.Provider value=onEventFromView>
       <section className="agda-mode native-key-bindings" tabIndex={-1}>
         <div className="agda-mode-header-container">
-          <Header header connectionStatus onConnectionStatusClick={() => onEventFromView->Chan.emit(ConnectionStatusClicked)} />
+          <Header
+            header
+            connectionStatus
+            argumentVisibility
+            onConnectionStatusClick={() => onEventFromView->Chan.emit(ConnectionStatusClicked)}
+          />
           <Prompt
             inputMethodActivated={Option.isSome(inputMethodState)} prompt onUpdatePromptIM onSubmit
           />
