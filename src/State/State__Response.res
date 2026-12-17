@@ -348,11 +348,15 @@ let rec handle = async (
       let solveOne = ((index, solution)) => async () => {
         switch Goals.getGoalByIndex(state.goals, index) {
         | None => ()
-        | Some(goal) =>
-          // modify the goal content
+        | Some(_) =>
+          // modify the goal content, which can change the goal's range
           await Goals.modify(state.goals, state.document, index, _ => solution)
+          await Goals.waitUntilNotBusy(state.goals)
           // send the give request to Agda
-          await sendAgdaRequest(Give(goal))
+          switch Goals.getGoalByIndex(state.goals, index) {
+          | None => ()
+          | Some(updatedGoal) => await sendAgdaRequest(Give(updatedGoal))
+          }
         }
       }
       // solve them one by one
