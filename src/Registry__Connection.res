@@ -345,6 +345,14 @@ let execute: (
   }
 }
 
+// Abort: sends `Cmd_abort` straight to the connection, outside the queue, so it reaches
+// a busy Agda at once. Synchronous: it never waits for the request it interrupts.
+let abort: string => Core.abortOutcome = filepath =>
+  switch status.contents {
+  | Active(resource) => Core.abort(resource.connection, filepath)
+  | Empty | Connecting(_) | Closing(_) => Idle
+  }
+
 // Keep owner context available across callbacks that may run outside the original
 // async chain (e.g. event-emitter response handlers).
 let withOwnerContext = (id, task) => ExecutionContext.withOwner(id, task)

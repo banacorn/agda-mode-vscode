@@ -9,6 +9,9 @@ module type Module = {
   let destroy: t => promise<unit>
   // messaging
   let sendRequest: (t, string, Response.t => promise<unit>) => promise<result<unit, Error.t>>
+  // writes `payload` (an encoded `Cmd_abort`) straight to Agda, only while a request awaits
+  // its prompt; returns whether it was written
+  let abort: (t, string) => bool
 }
 
 module Module: Module = {
@@ -18,6 +21,8 @@ module Module: Module = {
     path: string,
     chan: Chan.t<result<Parser.Incr.Gen.t<Response.Prioritized.t>, Error.t>>,
     mutable encountedFirstPrompt: bool,
+    // a request has been written to Agda and its prompt has not come back yet
+    mutable awaitingPrompt: bool,
   }
 
   let destroy = self => {
@@ -92,6 +97,7 @@ module Module: Module = {
       path,
       chan: Chan.make(),
       encountedFirstPrompt: false,
+      awaitingPrompt: false,
     }
     wire(conn)
     conn
@@ -116,12 +122,14 @@ module Module: Module = {
     let listener: result<Parser.Incr.Gen.t<Response.Prioritized.t>, Error.t> => unit = x =>
       switch x {
       | Error(error) =>
+        conn.awaitingPrompt = false
         // stop the Agda Response listener
         allResponsesReceived(Error(error))
       | Ok(Yield(NonLast(response))) =>
         scheduler->Scheduler.runNonLast(response => callback(response), response)
       | Ok(Yield(Last(priority, response))) => scheduler->Scheduler.addLast(priority, response)
       | Ok(Stop) =>
+        conn.awaitingPrompt = false
         // stop the Agda Response listener
         allResponsesReceived(Ok())
       }
@@ -142,9 +150,21 @@ module Module: Module = {
   let sendRequest = (conn, request, handler): promise<result<unit, Error.t>> => {
     // this promise gets resolved after all Responses have been received and handled
     let promise = onResponse(conn, handler)
+    conn.awaitingPrompt = true
     Process.send(conn.process, request)->ignore
     promise
   }
+
+  // Agda's reader thread takes `Cmd_abort` out of its input at once, even while a
+  // command runs. Sent while no command runs, it would be a silent no-op, and one sent
+  // before the request it should interrupt would not interrupt it.
+  let abort = (conn, payload) =>
+    if conn.awaitingPrompt {
+      Process.send(conn.process, payload)->ignore
+      true
+    } else {
+      false
+    }
 }
 
 include Module

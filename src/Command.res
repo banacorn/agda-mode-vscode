@@ -68,6 +68,7 @@ type t =
   | Load
   | Quit
   | Restart
+  | Abort
   | Refresh
   | Compile
   | ToggleDisplayOfImplicitArguments
@@ -109,6 +110,7 @@ let names: array<(t, string)> = [
   (Load, "load"),
   (Quit, "quit"),
   (Restart, "restart"),
+  (Abort, "abort"),
   (Compile, "compile"),
   (ToggleDisplayOfImplicitArguments, "toggle-display-of-implicit-arguments"),
   (ToggleDisplayOfIrrelevantArguments, "toggle-display-of-irrelevant-arguments"),
@@ -207,6 +209,7 @@ let toKeybinding = x =>
   | Load => "load"
   | Quit => "quit"
   | Restart => "restart"
+  | Abort => "abort"
   | Refresh => "refresh"
   | Compile => "compile"
   | ToggleDisplayOfImplicitArguments => "toggle-display-of-implicit-arguments"
@@ -272,6 +275,7 @@ let toString = x =>
   | Load => "Load"
   | Quit => "Quit"
   | Restart => "Restart"
+  | Abort => "Abort"
   | Compile => "Compile"
   | ToggleDisplayOfImplicitArguments => "Toggle display of hidden arguments"
   | ToggleDisplayOfIrrelevantArguments => "Toggle display of irrelevant arguments"

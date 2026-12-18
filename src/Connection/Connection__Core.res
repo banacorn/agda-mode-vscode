@@ -72,6 +72,12 @@ module type Module = {
     JSON.t => unit,
   ) => promise<result<unit, Error.t>>
 
+  // Abort: `Sent` when `Cmd_abort` was written to a busy Agda, `Idle` when no request
+  // awaits Agda's prompt, `Unsupported` on the Agda Language Server
+  type abortOutcome = Sent | Idle | Unsupported
+  // the string is the path of the file the abort is sent for
+  let abort: (t, string) => abortOutcome
+
   // utility
   let checkForPrebuiltDataDirectory: string => promise<option<string>>
   let workingDirectory: (~workspaceFolderPath: option<string>, ~documentPath: string) => string
@@ -969,6 +975,15 @@ module Module: Module = {
       }
     }
   }
+
+  type abortOutcome = Sent | Idle | Unsupported
+
+  let abort = (connection, filepath) =>
+    switch connection {
+    | Agda(conn, _path, _version) =>
+      Agda.abort(conn, Request.encodeAbort(filepath)) ? Sent : Idle
+    | ALS(_) | ALSWASM(_) => Unsupported
+    }
 }
 
 include Module

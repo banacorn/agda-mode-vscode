@@ -82,6 +82,10 @@ type highlightingLevel =
   | NonInteractive
   | Interactive
 
+// `Cmd_abort`, like Emacs's `agda2-abort`. It is not a `Request.t`: Agda answers it with no
+// prompt of its own, so it must never be sent as a request that waits for one
+let encodeAbort = filepath => `IOTCM "${filepath}" None Indirect Cmd_abort`
+
 // encode Request.t to String
 let encode = (
   document: VSCode.TextDocument.t,

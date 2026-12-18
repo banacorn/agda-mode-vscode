@@ -42,6 +42,7 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | compile                                 | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-c</kbd> |
 | quit                                    | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-q</kbd> |
 | quit and restart                        | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-r</kbd> |
+| abort                                   | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-a</kbd> |
 | toggle display of hidden arguments      | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-h</kbd> |
 | toggle display of irrelevant arguments  | <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-i</kbd> |
 | show implicit arguments                 | <kbd>C-u</kbd> <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-h</kbd> |

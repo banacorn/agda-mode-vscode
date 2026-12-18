@@ -150,6 +150,18 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     // clear the RunningInfo log
     state.runningInfoLog = []
     await dispatchCommand(Load)
+  | Abort =>
+    // interrupts whatever Agda is running, whichever document it runs for
+    switch Registry__Connection.abort(state.document->VSCode.TextDocument.fileName->Parser.filepath) {
+    | Unsupported =>
+      await State__View.Panel.display(
+        state,
+        Warning("Abort is not supported by the Agda Language Server"),
+        [],
+      )
+    | Sent | Idle => ()
+    }
+    commandHandled()
   | Refresh =>
     State__View.Panel.restore(state)
     Goals.redecorate(state.goals)
