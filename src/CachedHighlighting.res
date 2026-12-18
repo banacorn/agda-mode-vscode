@@ -64,7 +64,7 @@ let request = async (editor: VSCode.TextEditor.t, log: Chan.t<Log.t>) => {
   }
   let onDrop = json => log->Chan.emit(ResponseDropped(JSON.stringify(json)))
 
-  let request = Request.LoadHighlightingInfo(fileName)
+  let request = Request.LoadHighlightingInfo
   log->Chan.emit(RequestSent(request))
   let _ = await Registry__Connection.execute("cached-highlighting:" ++ fileName, connection =>
     Connection.sendRequest(connection, document, request, handle, onDrop)
