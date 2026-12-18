@@ -373,15 +373,26 @@ let activateWithoutContext = (
 
     // filter out ".agda.git" files, documents of a Live Share guest, and read-only copies
     if isAgda(document) && !isIgnored(document) {
-      Registry.get(document)
-      ->Option.flatMap(Registry.Entry.state)
-      ->Option.forEach(state => {
+      switch Registry.get(document)->Option.map(entry => entry.content) {
+      | Some(Loaded(state)) =>
         // after switching tabs, the old editor would be "_disposed"
         // we need to replace it with this new one
         state.editor = editor
         state.document = document
         State__Command.dispatchCommand(state, Refresh)->ignore
-      })
+      | Some(Cached(tokens)) =>
+        // VS Code drops the decorations of a hidden tab; paint them again, without asking again
+        Tokens.removeDecorations(tokens, editor)
+        Tokens.applyDecorations(tokens, editor)
+      | Some(Empty) | None =>
+        // ask the running Agda for the highlighting it cached for this file; Agda keeps it
+        // only in memory, so never start Agda for this
+        switch (refuseCommand(document), Registry__Connection.activeConnection()) {
+        | (None, Some(Agda(_, _, _))) =>
+          CachedHighlighting.request(editor, channels.log)->Promise.done
+        | _ => ()
+        }
+      }
     }
   })->subscribe
 
@@ -550,7 +561,7 @@ let activateWithoutContext = (
         Registry.add(document, state)
       | Some(entry) =>
         switch entry.content {
-        | Empty =>
+        | Empty | Cached(_) =>
           // State not found, create a new one
           let state = initialize(
             platformDeps,

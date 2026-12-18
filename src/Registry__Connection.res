@@ -101,6 +101,13 @@ let inspect = (): view => {
   }
 }
 
+// the connection, if one is established and not closing
+let activeConnection = (): option<Core.t> =>
+  switch status.contents {
+  | Active(resource) => Some(resource.connection)
+  | _ => None
+  }
+
 //
 // Lifecycle Helpers
 //
