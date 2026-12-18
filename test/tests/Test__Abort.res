@@ -169,6 +169,57 @@ describe("Abort", () => {
       ),
     )
   })
+
+  // After an abort Agda has forgotten its goals, and before the next goal command it
+  // silently loads the file again from disk, whose goals need not be the ones on screen
+  Async.it("should refuse goal commands only in the aborted document, until it loads again", async () => {
+    let lineOf = (ctx: AgdaMode.t, line) =>
+      ctx.state.document->VSCode.TextDocument.lineAt(line)->VSCode.TextLine.text
+    let header = (ctx: AgdaMode.t) =>
+      ctx.state.panelCache.display->Option.map(((header, _)) => header)
+    let giveAt = (ctx, line, column) =>
+      AgdaMode.execute(ctx, Command.Give, ~cursor=VSCode.Position.make(line, column))
+
+    let other = await AgdaMode.makeAndLoad("AbortOther.agda")
+    let ctx = await AgdaMode.makeAndLoad("Abort.agda")
+    let loop = await appendLoop(ctx)
+    // Abort is pressed in the other document while this one loads
+    let _ = await loadAndAbort(ctx, ~abortFrom=other.filepath)
+    // the file on disk no longer diverges
+    await removeLoop(ctx, loop)
+    let _ = await VSCode.TextDocument.save(ctx.state.document)
+
+    // the document that pressed Abort works before any load of its own
+    await giveAt(other, 7, 11)
+    let three = lineOf(other, 7)
+    // and a load of it does not lift the refusal of the aborted document
+    await AgdaMode.execute(other, Command.Load)
+
+    await giveAt(ctx, 9, 9)
+    let refused = (lineOf(ctx, 9), header(ctx))
+
+    // a load that fails does not lift it either
+    let bad = await append(ctx.state.document, "\nbad : ℕ\nbad = Set\n")
+    await AgdaMode.execute(ctx, Command.Load)
+    await giveAt(ctx, 12, 9)
+    let refusedAfterFailedLoad = (lineOf(ctx, 12), header(ctx))
+
+    // a load that succeeds does
+    await remove(ctx.state.document, bad)
+    await AgdaMode.execute(ctx, Command.Load)
+    await giveAt(ctx, 12, 9)
+
+    let interrupted = Some(View.Header.Error("Agda was interrupted"))
+    Assert.deepStrictEqual(
+      (three, refused, refusedAfterFailedLoad, lineOf(ctx, 12)),
+      (
+        "three = zero",
+        ("one = {! zero !}", interrupted),
+        ("two = {! suc zero !}", interrupted),
+        "two = suc zero",
+      ),
+    )
+  })
 })
 
 // A native Agda endpoint whose process only records what is written to it, and whose
