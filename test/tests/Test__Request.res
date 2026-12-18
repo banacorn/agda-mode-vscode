@@ -1,6 +1,29 @@
 open Mocha
 
 describe("Request.encode", () => {
+  describe("LoadHighlightingInfo", () => {
+    // Agda cannot read a Windows path with backslashes
+    Async.it("should send the normalized path", async () => {
+      let document = await VSCode.Workspace.openTextDocumentWithOptions(None)
+      // what `VSCode.TextDocument.fileName` gives on Windows
+      let raw = "D:\\a\\test\\InputMethod.agda"
+      // what `Connection__Core.sendRequest` passes as `filepath`
+      let filepath = Parser.filepath(raw)
+      let actual = Request.encode(
+        document,
+        "2.7.0",
+        filepath,
+        GHC,
+        true,
+        Request.LoadHighlightingInfo(raw),
+      )
+      Assert.strictEqual(
+        actual,
+        `IOTCM "D:/a/test/InputMethod.agda" NonInteractive Direct( Cmd_load_highlighting_info "D:/a/test/InputMethod.agda" )`,
+      )
+    })
+  })
+
   describe("Compile", () => {
     // any real document works here -- Request.encode's Compile branch never
     // reads the document's content, only the `filepath` argument passed in
