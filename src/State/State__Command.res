@@ -692,7 +692,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
           }
           editor
           ->Option.flatMap(editor => Registry.get(editor->VSCode.TextEditor.document))
-          ->Option.flatMap(entry => entry.state)
+          ->Option.flatMap(Registry.Entry.state)
           ->Option.forEach(target =>
             dispatchCommandTo(target, EventFromView(JumpToTarget(link)))->Promise.done
           )
