@@ -79,23 +79,6 @@ let killIfStillAgda = ((pid, start)) =>
   | _ => () // `ps` exits with 1 when the process is already gone
   }
 
-// The extension runs from its webpack bundle while the tests import `lib/js`, so
-// `Registry` and `Registry__Connection` here are not the ones the extension uses.
-// Resetting them from a test does nothing to the live connection, which every
-// earlier test leaves behind with a user still attached, and a connection with
-// another user is not terminated when this test's state quits. Only commands
-// reach the live registry, so the connection is reset through them:
-//   - restart shuts the live connection down, whoever still uses it, and loads
-//     the open file on a new one
-//   - quitting that file's state releases the new connection's only user, which
-//     terminates it
-let resetLiveConnection = async () => {
-  // a file without holes, so loading it does not edit the document
-  let _ = await File.open_(Path.asset("InputMethod.agda"))
-  let _ = await executeCommand("agda-mode.restart")
-  let _ = await executeCommand("agda-mode.quit")
-}
-
 // #387: `Agda: Quit` must finish even while Agda is still busy typechecking.
 //
 // Quitting tears the connection down, and that teardown has to end whatever
@@ -118,7 +101,7 @@ describe("issue #387: Quit while Agda is busy", () => {
   Async.beforeEach(async () => {
     let candidate = await AgdaMode.commandExists("agda")
     let _ = await activateExtension(Some(candidate))
-    await resetLiveConnection()
+    await AgdaMode.resetLiveConnection()
   })
 
   // If quitting hung, a busy Agda is still running on the live connection and
@@ -137,7 +120,7 @@ describe("issue #387: Quit while Agda is busy", () => {
       // resetting the connection would wait on the same teardown
       raise(Failure("the connection is still being destroyed after its Agda was killed"))
     }
-    await resetLiveConnection()
+    await AgdaMode.resetLiveConnection()
   })
 
   Async.it("finishes destroying the state", async () => {

@@ -1,0 +1,172 @@
+open Mocha
+open Test__Util
+
+// Abort (gaps.md #1): `C-c C-x C-a` sends `Cmd_abort` straight to Agda, outside the
+// request queue, so it reaches a busy Agda at once.
+//
+// The tests load a file whose type checking never ends: the definitions appended by
+// `appendLoop` make Agda unfold `loop zero` forever. Only an abort can end that load.
+//
+//   AGDA_TEST_GLOB="Test__Abort*.js" npm test
+
+// a definition Agda checks forever, by unfolding `loop zero` without end
+let loopBlock = "\n{-# TERMINATING #-}\nloop : ℕ → ℕ\nloop n = loop n\n\ndiverge : loop zero ≡ zero\ndiverge = refl\n"
+
+// the end of the document, measured on the document itself, so CRLF line breaks count
+let endOf = document =>
+  document->VSCode.TextDocument.positionAt(Editor.Text.getAll(document)->String.length)
+
+// appends `text` to the document and returns the range it now occupies
+let append = async (document, text) => {
+  let start = endOf(document)
+  let succeeded = await Editor.Text.insert(document, start, text)
+  Assert.deepStrictEqual(succeeded, true)
+  VSCode.Range.make(start, endOf(document))
+}
+
+let remove = async (document, range) => {
+  let succeeded = await Editor.Text.delete(document, range)
+  Assert.deepStrictEqual(succeeded, true)
+}
+
+let appendLoop = (ctx: AgdaMode.t) => append(ctx.state.document, loopBlock)
+let removeLoop = (ctx: AgdaMode.t, range) => remove(ctx.state.document, range)
+
+// the command bound to `C-c C-x C-a` in package.json, if any
+let abortChord = async () => {
+  let packageJson = await File.read(Path.toAbsolute("../../../../package.json"))
+  let getString = (obj, field) =>
+    obj->Js.Dict.get(field)->Option.flatMap(value => value->Js.Json.decodeString)
+  packageJson
+  ->Js.Json.parseExn
+  ->Js.Json.decodeObject
+  ->Option.flatMap(obj => obj->Js.Dict.get("contributes"))
+  ->Option.flatMap(contributes => contributes->Js.Json.decodeObject)
+  ->Option.flatMap(obj => obj->Js.Dict.get("keybindings"))
+  ->Option.flatMap(keybindings => keybindings->Js.Json.decodeArray)
+  ->Option.getOr([])
+  ->Array.filterMap(keybinding => keybinding->Js.Json.decodeObject)
+  ->Array.find(keybinding => keybinding->getString("key") == Some("ctrl+c ctrl+x ctrl+a"))
+  ->Option.flatMap(keybinding => keybinding->getString("command"))
+}
+
+// the state whose middlewares a test pushed onto, so `afterEach` can pop it if the test failed
+let pushedOnto: ref<option<State.t>> = ref(None)
+
+// Loads `ctx`'s file, which never finishes type checking, and presses the Abort chord in
+// `abortFrom` once Agda is type-checking. Returns the responses of the load, in order.
+//
+// The chord is pressed from this chain, not from a response handler: a handler runs as the
+// owner of the request in flight, where an abort that wrongly went through the request
+// queue would bypass it and still pass.
+let loadAndAbort = async (ctx: AgdaMode.t, ~abortFrom=ctx.filepath) => {
+  let command = await abortChord()
+  Assert.deepStrictEqual(command, Some("agda-mode.abort"))
+  let command = command->Option.getOr("agda-mode.abort")
+
+  let recorded = []
+  let (running, resolveRunning, _) = Util.Promise_.pending()
+  ctx.state.middlewares
+  ->Array.push(handler => async response => {
+    recorded->Array.push(Response.toString(response))
+    switch response {
+    | Response.RunningInfo(_, _, _) => resolveRunning("running")
+    | _ => ()
+    }
+    await handler(response)
+  })
+  ->ignore
+  pushedOnto := Some(ctx.state)
+
+  // reading package.json opened it in the editor
+  let _ = await File.open_(ctx.filepath)
+  let (loaded, resolveLoaded, _) = Util.Promise_.pending()
+  let disposeLoaded = ctx.channels.commandHandled->Chan.on(handled =>
+    if handled == Command.Load {
+      resolveLoaded("finished")
+    }
+  )
+  let loadCommand = executeCommand("agda-mode.load")
+  // a load that ends, or fails, before type checking starts would never be aborted
+  let started = await Promise.race([
+    running,
+    loaded,
+    loadCommand
+    ->Promise.thenResolve(_ => "finished")
+    ->Promise.catch(_ => Promise.resolve("finished")),
+  ])
+  if started != "running" {
+    disposeLoaded()
+  }
+  Assert.deepStrictEqual(started, "running")
+
+  let _ = await File.open_(abortFrom)
+  let _ = await executeCommand(command)
+  let _ = await loaded
+  disposeLoaded()
+
+  ctx.state.middlewares->Array.pop->ignore
+  pushedOnto := None
+  recorded
+}
+
+describe("Abort", () => {
+  let fixtures = [Path.asset("Abort.agda"), Path.asset("AbortOther.agda")]
+  let contents = ref([])
+  Async.beforeEach(async () => {
+    let read = []
+    for i in 0 to Array.length(fixtures) - 1 {
+      read->Array.push(await File.read(fixtures->Array.getUnsafe(i)))->ignore
+    }
+    contents := read
+  })
+
+  // Agda is shared by every test file: whatever this test left running, end it
+  Async.afterEach(async () => {
+    pushedOnto.contents->Option.forEach(state => state.middlewares->Array.pop->ignore)
+    pushedOnto := None
+    for i in 0 to Array.length(fixtures) - 1 {
+      let fixture = fixtures->Array.getUnsafe(i)
+      await File.write(fixture, contents.contents->Array.getUnsafe(i))
+      // a state whose load never settled can never load again
+      let _ = await File.open_(fixture)
+      let _ = await executeCommand("agda-mode.quit")
+    }
+    await AgdaMode.resetLiveConnection()
+  })
+
+  Async.it("should interrupt a load that never ends, and keep the same Agda process", async () => {
+    let ctx = await AgdaMode.makeAndLoad("Abort.agda")
+    let loop = await appendLoop(ctx)
+    let responses = await loadAndAbort(ctx)
+    let header = ctx.state.panelCache.display->Option.map(((header, _)) => header)
+
+    await removeLoop(ctx, loop)
+    let flows = []
+    let disposeLog = ctx.channels.log->Chan.on(log =>
+      switch log {
+      | Log.Connection(Log.Connection.ActivationFlow(flow)) => flows->Array.push(flow)
+      | _ => ()
+      }
+    )
+    await AgdaMode.execute(ctx, Command.Load)
+    disposeLog()
+
+    Assert.deepStrictEqual(
+      (responses->Array.sliceToEnd(~start=Array.length(responses) - 3), header, flows),
+      (
+        [
+          Response.toString(DoneAborting),
+          Response.toString(Status(false, false, false)),
+          Response.toString(CompleteHighlightingAndMakePromptReappear),
+        ],
+        Some(View.Header.Plain("Aborted")),
+        [
+          Log.Connection.ActivationFlow.ActivationStarted,
+          ExistingConnectionReused,
+          ActivationSucceeded,
+        ],
+      ),
+    )
+  })
+})

@@ -708,6 +708,23 @@ module AgdaMode = {
     await destroyCompleted
   }
 
+  // The extension runs from its webpack bundle while the tests import `lib/js`, so
+  // `Registry` and `Registry__Connection` here are not the ones the extension uses.
+  // Resetting them from a test does nothing to the live connection, which every
+  // earlier test leaves behind with a user still attached, and a connection with
+  // another user is not terminated when this test's state quits. Only commands
+  // reach the live registry, so the connection is reset through them:
+  //   - restart shuts the live connection down, whoever still uses it, and loads
+  //     the open file on a new one
+  //   - quitting that file's state releases the new connection's only user, which
+  //     terminates it
+  let resetLiveConnection = async () => {
+    // a file without holes, so loading it does not edit the document
+    let _ = await File.open_(Path.asset("InputMethod.agda"))
+    let _ = await executeCommand("agda-mode.restart")
+    let _ = await executeCommand("agda-mode.quit")
+  }
+
   let case = async (self, ~cursor, ~payload) => {
     let editor = await File.open_(self.filepath)
 
