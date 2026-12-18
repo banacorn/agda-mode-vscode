@@ -1,9 +1,17 @@
 module Module: {
   module Entry: {
+    // what an entry holds besides its semantic tokens
+    type content =
+      | Empty
+      | Loaded(State.t)
+
     type t = {
-      mutable state: option<State.t>,
+      mutable content: content,
       semanticTokens: Resource.t<array<Highlighting__SemanticToken.t>>,
     }
+
+    // the State of a loaded entry
+    let state: t => option<State.t>
   }
 
   let get: VSCode.TextDocument.t => option<Entry.t>
@@ -21,22 +29,29 @@ module Module: {
   module Entry = {
     type tokens = array<Highlighting__SemanticToken.t>
 
+    type content =
+      | Empty
+      | Loaded(State.t)
+
     type t = {
-      mutable state: option<State.t>,
+      mutable content: content,
       semanticTokens: Resource.t<tokens>,
     }
 
-    // create a new Entry and also return with a pending promise for SemanticTokens
-    let make = state =>
-      switch state {
-      | None => {state: None, semanticTokens: Resource.make()}
-      | Some(state: State.t) =>
-        let semanticTokens = state.tokens->Tokens.getVSCodeTokens
-        {
-          state: Some(state),
-          semanticTokens,
-        }
+    let state = entry =>
+      switch entry.content {
+      | Loaded(state) => Some(state)
+      | Empty => None
       }
+
+    // a new Entry with a pending promise for SemanticTokens
+    let makeEmpty = () => {content: Empty, semanticTokens: Resource.make()}
+
+    // a new Entry with the SemanticTokens of the State
+    let makeLoaded = (state: State.t) => {
+      content: Loaded(state),
+      semanticTokens: state.tokens->Tokens.getVSCodeTokens,
+    }
   }
 
   // URI-Entry Registry
@@ -56,13 +71,13 @@ module Module: {
     switch get(document) {
     | None =>
       // entry not found, create a new one
-      let entry = Entry.make(Some(state))
+      let entry = Entry.makeLoaded(state)
       dict->Dict.set(key(document), entry)
     | Some(entry) =>
-      switch entry.state {
-      | Some(state) => entry.state = Some(state) // update the state
-      | None =>
-        let newEntry = Entry.make(Some(state))
+      switch entry.content {
+      | Loaded(_) => () // already loaded, keep the State
+      | Empty =>
+        let newEntry = Entry.makeLoaded(state)
         dict->Dict.set(key(document), newEntry)
       }
     }
@@ -76,9 +91,9 @@ module Module: {
     | None => ()
     | Some(entry) =>
       Dict.delete(dict, key)
-      switch entry.state {
-      | None => ()
-      | Some(state) =>
+      switch entry.content {
+      | Empty => ()
+      | Loaded(state) =>
         let _ = await State.destroy(state, false)
       }
     }
@@ -103,9 +118,9 @@ module Module: {
     ->Dict.toArray
     ->Array.some(((key', entry)) =>
       key' != key(document) &&
-        switch entry.state {
-        | Some(state) => state.id == document->VSCode.TextDocument.fileName
-        | None => false
+        switch entry.content {
+        | Loaded(state) => state.id == document->VSCode.TextDocument.fileName
+        | Empty => false
         }
     )
 
@@ -117,7 +132,7 @@ module Module: {
       tokens
     | None =>
       // entry not found, create a new one
-      let entry = Entry.make(None)
+      let entry = Entry.makeEmpty()
       dict->Dict.set(key(document), entry)
       let tokens = await entry.semanticTokens->Resource.get
       tokens

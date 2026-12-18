@@ -92,7 +92,7 @@ module ExtensionEvents: {
       // an ignored document shares its fileName with the file's, and so its Registry key
       switch isIgnored(document)
         ? None
-        : Registry.get(document)->Option.flatMap(entry => entry.state) {
+        : Registry.get(document)->Option.flatMap(Registry.Entry.state) {
       | None => None
       | Some(state) =>
         Tokens.goToDefinition(state.tokens, document)(
@@ -374,7 +374,7 @@ let activateWithoutContext = (
     // filter out ".agda.git" files, documents of a Live Share guest, and read-only copies
     if isAgda(document) && !isIgnored(document) {
       Registry.get(document)
-      ->Option.flatMap(entry => entry.state)
+      ->Option.flatMap(Registry.Entry.state)
       ->Option.forEach(state => {
         // after switching tabs, the old editor would be "_disposed"
         // we need to replace it with this new one
@@ -403,7 +403,7 @@ let activateWithoutContext = (
     if agdaModeFontSizeChanged || editorFontSizeChanged {
       let newFontSize = Config.Buffer.getFontSize()
       // find any existing State, so that we can update the font size in the view
-      switch Registry.getAll()[0]->Option.flatMap(entry => entry.state) {
+      switch Registry.getAll()[0]->Option.flatMap(Registry.Entry.state) {
       | None => ()
       | Some(state) => state->State__View.Panel.setFontSize(newFontSize)->Promise.done
       }
@@ -424,7 +424,7 @@ let activateWithoutContext = (
       // `state.editor`: the file may be open in several split editors.
       // `applyDecorations` only paints when highlighting is enabled
       Registry.getAll()->Array.forEach(entry =>
-        entry.state->Option.forEach(state => {
+        entry->Registry.Entry.state->Option.forEach(state => {
           let uri = state.document->VSCode.TextDocument.uri->VSCode.Uri.toString
           VSCode.Window.visibleTextEditors
           ->Array.filter(editor =>
@@ -464,7 +464,7 @@ let activateWithoutContext = (
     // an ignored document shares its fileName with the file's, and so its Registry key
     let state = isIgnored(document)
       ? None
-      : Registry.get(document)->Option.flatMap(entry => entry.state)
+      : Registry.get(document)->Option.flatMap(Registry.Entry.state)
     switch state {
     | None => ()
     | Some(state) =>
@@ -485,7 +485,7 @@ let activateWithoutContext = (
     // an ignored document shares its fileName with the file's, and so its Registry key
     let state = isIgnored(eventDocument)
       ? None
-      : Registry.get(eventDocument)->Option.flatMap(entry => entry.state)
+      : Registry.get(eventDocument)->Option.flatMap(Registry.Entry.state)
     switch state {
     | None => ()
     | Some(state) =>
@@ -549,8 +549,8 @@ let activateWithoutContext = (
         )
         Registry.add(document, state)
       | Some(entry) =>
-        switch entry.state {
-        | None =>
+        switch entry.content {
+        | Empty =>
           // State not found, create a new one
           let state = initialize(
             platformDeps,
@@ -563,14 +563,14 @@ let activateWithoutContext = (
             Some(semanticTokensEventEmitter),
           )
           Registry.add(document, state)
-        | Some(_) => () // should not happen
+        | Loaded(_) => () // should not happen
         }
       }
     | _ => ()
     }
     // dispatch
 
-    switch Registry.get(document)->Option.flatMap(entry => entry.state) {
+    switch Registry.get(document)->Option.flatMap(Registry.Entry.state) {
     | None => None
     | Some(state) =>
       await State__Command.dispatchCommand(state, command)

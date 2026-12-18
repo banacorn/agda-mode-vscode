@@ -5,7 +5,7 @@ let sync = async (log: Chan.t<Log.t>) => {
   let activated = switch VSCode.Window.activeTextEditor {
   | None => false
   | Some(editor) =>
-    switch Registry.get(editor->VSCode.TextEditor.document)->Option.flatMap(entry => entry.state) {
+    switch Registry.get(editor->VSCode.TextEditor.document)->Option.flatMap(Registry.Entry.state) {
     | None => false
     | Some(state) => IM.isActivated(state.editorIM)
     }

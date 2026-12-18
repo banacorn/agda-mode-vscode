@@ -150,7 +150,7 @@ let refresh = async (state: option<State.t>) => {
   let generation = latest.contents
   let css = await resolve()
   if generation == latest.contents {
-    let states = Registry.getAll()->Array.filterMap(entry => entry.state)
+    let states = Registry.getAll()->Array.filterMap(Registry.Entry.state)
     let states = switch state {
     | Some(state) if !(states->Array.some(other => other === state)) =>
       Array.concat(states, [state])
