@@ -170,3 +170,60 @@ describe("Abort", () => {
     )
   })
 })
+
+// A native Agda endpoint whose process only records what is written to it, and whose
+// responses are whatever the test emits on `chan`
+let makeEndpoint: (
+  array<string>,
+  Chan.t<result<Parser.Incr.Gen.t<Response.Prioritized.t>, Connection__Error.CommWithAgda.t>>,
+) => Connection__Endpoint__Agda.t = %raw(`(writes, chan) => ({
+  process: {
+    chan: { removeAllListeners: () => {} },
+    status: {
+      TAG: "Created",
+      _0: {
+        process: {
+          stdin: { write: buffer => { writes.push(buffer.toString()); return true } },
+          kill: () => true,
+        },
+        promiseOnExit: Promise.resolve({ TAG: "OnExit", _0: 0 }),
+      },
+    },
+  },
+  chan: chan,
+  awaitingPrompt: false,
+  encountedFirstPrompt: true,
+  version: "2.8.0",
+  path: "mock",
+})`)
+
+describe("Abort helpers", () => {
+  Async.it("awaitingPrompt follows the prompt", async () => {
+    module Agda = Connection__Endpoint__Agda
+    let writes = []
+    let chan = Chan.make()
+    let conn = makeEndpoint(writes, chan)
+    let results = []
+
+    results->Array.push(Agda.abort(conn, "A"))
+    let first = Agda.sendRequest(conn, "R1", _ => Promise.resolve())
+    results->Array.push(Agda.abort(conn, "B"))
+    chan->Chan.emit(Ok(Parser.Incr.Gen.Stop))
+    let _ = await first
+    results->Array.push(Agda.abort(conn, "C"))
+
+    let second = Agda.sendRequest(conn, "R2", _ => Promise.resolve())
+    results->Array.push(Agda.abort(conn, "D"))
+    chan->Chan.emit(Error(Connection__Error.CommWithAgda.ErrorFromAgda("x")))
+    let _ = await second
+    results->Array.push(Agda.abort(conn, "E"))
+
+    Assert.deepStrictEqual(
+      (results, writes),
+      (
+        [false, true, false, true, false],
+        ["R1", "B", "R2", "D"]->Array.map(payload => payload ++ NodeJs.Os.eol),
+      ),
+    )
+  })
+})

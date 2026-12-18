@@ -376,6 +376,7 @@ let rec handle = async (
     | RunningInfo(verbosity, message, annotations) =>
       state.runningInfoLog->Array.push((verbosity, message, annotations))->ignore
       await State__View.DebugBuffer.displayInAppendMode([(verbosity, message, annotations)])
+    | DoneAborting => await State__View.Panel.display(state, Plain("Aborted"), [])
     | CompleteHighlightingAndMakePromptReappear =>
       // apply decoration before handling Last Responses
       await Tokens.readTempFiles(state.tokens, state.editor)
