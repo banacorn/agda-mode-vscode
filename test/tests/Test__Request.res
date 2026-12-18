@@ -15,7 +15,7 @@ describe("Request.encode", () => {
         filepath,
         GHC,
         true,
-        Request.LoadHighlightingInfo(raw),
+        Request.LoadHighlightingInfo,
       )
       Assert.strictEqual(
         actual,
