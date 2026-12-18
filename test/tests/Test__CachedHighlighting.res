@@ -37,6 +37,9 @@ describe("cached highlighting", () => {
       let _ = await executeCommand("agda-mode.quit")
     }
     await quit("Load.agda")
+    // drop the unsaved edits of a test, if any
+    let _ = await File.open_(Path.asset("CachedHighlightingLib.agda"))
+    let _ = await VSCode.Commands.executeCommand0("workbench.action.files.revert")
     await quit("CachedHighlightingLib.agda")
   })
 
@@ -63,5 +66,23 @@ describe("cached highlighting", () => {
     let _ = await AgdaMode.makeAndLoad("CachedHighlightingLib.agda")
     let loaded = await readSemanticTokens(uri)
     Assert.deepStrictEqual(cached, loaded)
+  })
+
+  Async.it("should skip an import with unsaved edits", async () => {
+    let ctx = await AgdaMode.makeAndLoad("CachedHighlighting.agda")
+    // edit the import before any editor shows it, so it is already dirty when it opens
+    let uri = VSCode.Uri.file(Path.asset("CachedHighlightingLib.agda"))
+    let _ = await VSCode.Workspace.openTextDocument(uri)
+    let edit = VSCode.WorkspaceEdit.make()
+    edit->VSCode.WorkspaceEdit.insert(uri, VSCode.Position.make(4, 0), "-- unsaved\n", None)
+    let _ = await VSCode.Workspace.applyEdit(edit)
+    let actual = await record(ctx, async () => {
+      let _ = await File.open_(Path.asset("CachedHighlightingLib.agda"))
+      await AgdaMode.execute(ctx, GoalType(Simplified), ~cursor=insideGoal)
+    })
+    Assert.deepStrictEqual(
+      actual,
+      (["GoalType"], [Response.DisplayInfo(CurrentGoal("Bool"), [])]),
+    )
   })
 })
