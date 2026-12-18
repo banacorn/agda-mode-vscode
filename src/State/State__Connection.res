@@ -71,6 +71,8 @@ let sendRequest = async (
     })
 
     switch result {
+    // dropped by an Abort: the interrupted request already displays "Aborted"
+    | Error(Aborted) => ()
     | Error(error) => await State__View.Panel.displayConnectionError(state, error)
     | Ok() =>
       // display the connection state

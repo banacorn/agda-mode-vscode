@@ -282,12 +282,18 @@ let shutdown: unit => promise<unit> = async () => {
 // Execution
 //
 
+// How many aborts have been sent to Agda. A request still waiting in the queue when one
+// is sent is dropped, as Agda drops every command it read before an abort.
+let abortCount = ref(0)
+
 // Execute: Wrap a connection task with serialization and reentrancy logic.
 // This is the core "gate" that prevents interleaved responses.
 let execute: (
   ownerId,
   Core.t => promise<result<'a, Core.Error.t>>,
 ) => promise<result<'a, Core.Error.t>> = async (id, task) => {
+  // read before any await: an abort sent after this request was queued drops it
+  let abortsBefore = abortCount.contents
   let runSerialized = async (resource: Resource.t) => {
     let previousTaskDone = resource.queue
     let (currentTaskDone, resolve, _) = Util.Promise_.pending()
@@ -304,6 +310,9 @@ let execute: (
     }
 
     switch await previousTaskDone {
+    | _ if abortCount.contents != abortsBefore =>
+      cleanup()
+      Error(Core.Error.Aborted)
     | _ =>
       switch status.contents {
       | Active(activeResource) if activeResource === resource =>
@@ -349,7 +358,12 @@ let execute: (
 // a busy Agda at once. Synchronous: it never waits for the request it interrupts.
 let abort: string => Core.abortOutcome = filepath =>
   switch status.contents {
-  | Active(resource) => Core.abort(resource.connection, filepath)
+  | Active(resource) =>
+    let outcome = Core.abort(resource.connection, filepath)
+    if outcome == Sent {
+      abortCount := abortCount.contents + 1
+    }
+    outcome
   | Empty | Connecting(_) | Closing(_) => Idle
   }
 
