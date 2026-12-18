@@ -85,4 +85,18 @@ describe("cached highlighting", () => {
       (["GoalType"], [Response.DisplayInfo(CurrentGoal("Bool"), [])]),
     )
   })
+
+  Async.it("should drop the cached highlighting on the first edit", async () => {
+    let _ = await AgdaMode.makeAndLoad("CachedHighlighting.agda")
+    let editor = await File.open_(Path.asset("CachedHighlightingLib.agda"))
+    let uri = VSCode.Uri.file(Path.asset("CachedHighlightingLib.agda"))
+    // wait for the cached highlighting
+    let _ = await readSemanticTokens(uri)
+    let _ = await Editor.Text.insert(
+      editor->VSCode.TextEditor.document,
+      VSCode.Position.make(0, 0),
+      "-- edited\n",
+    )
+    Assert.deepStrictEqual(await readSemanticTokens(uri), [])
+  })
 })
