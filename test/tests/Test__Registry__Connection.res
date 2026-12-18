@@ -850,3 +850,105 @@ describe("Registry__Connection shutdown reaches Empty from every registry state"
   staleCase("11. late Error of a cancelled attempt lands in Connecting", LandConnecting, LateError)
   staleCase("12. late rejection of a cancelled attempt lands in Empty", LandEmpty, LateReject)
 })
+
+// A native Agda connection whose process records what is written to it.
+// `kill` and the settled `promiseOnExit` let `Registry__Connection.shutdown` end it.
+let makeAbortableConnection: (array<string>, ~awaitingPrompt: bool) => Connection.t = %raw(`(writes, awaitingPrompt) => ({
+  TAG: "Agda",
+  _0: {
+    process: {
+      chan: { removeAllListeners: () => {} },
+      status: {
+        TAG: "Created",
+        _0: {
+          process: {
+            stdin: { write: buffer => { writes.push(buffer.toString()); return true } },
+            kill: () => true,
+          },
+          promiseOnExit: Promise.resolve({ TAG: "OnExit", _0: 0 }),
+        },
+      },
+    },
+    chan: { removeAllListeners: () => {} },
+    awaitingPrompt: awaitingPrompt,
+    encountedFirstPrompt: true,
+    version: "2.8.0",
+    path: "mock-path-abortable",
+  },
+  _1: "mock-path-abortable",
+  _2: "2.8.0",
+})`)
+
+// While owner A runs a request, B and then A queue one each, Abort is pressed, and C
+// queues one after it. Returns the outcome of the abort, the four results (errors as
+// their headers), the tasks that ran and what was written to Agda.
+let runAbortScenario = async (~awaitingPrompt) => {
+  // not `setup()`, which sleeps
+  await Registry__Connection.shutdown()
+  let writes = []
+  let connection = makeAbortableConnection(writes, ~awaitingPrompt)
+  let make = async () => Ok(connection)
+  let _ = await Registry__Connection.acquire("A", make)
+  let _ = await Registry__Connection.acquire("B", make)
+  let _ = await Registry__Connection.acquire("C", make)
+
+  let ran = []
+  let (started, resolveStarted, _) = Util.Promise_.pending()
+  let (gate, openGate, _) = Util.Promise_.pending()
+  let a1 = Registry__Connection.execute("A", async _ => {
+    ran->Array.push("A1")
+    resolveStarted()
+    await gate
+    Ok("A1")
+  })
+  // A now owns the connection
+  await started
+  // from this chain, outside A's owner context, so none of them is reentrant
+  let task = name => async _ => {
+    ran->Array.push(name)
+    Ok(name)
+  }
+  let b = Registry__Connection.execute("B", task("B"))
+  let a2 = Registry__Connection.execute("A", task("A2"))
+  let outcome = Registry__Connection.abort("/abort.agda")
+  let c = Registry__Connection.execute("C", task("C"))
+  openGate()
+  let results = await Promise.all([a1, b, a2, c])
+  await Registry__Connection.shutdown()
+
+  (
+    outcome,
+    results->Array.map(result =>
+      result->Result.mapError(error => {
+        let (header, _) = Connection.Error.toString(error)
+        header
+      })
+    ),
+    ran,
+    writes,
+  )
+}
+
+describe("Registry__Connection abort", () => {
+  Async.it("Abort: drops requests queued before it and runs those after it", async () => {
+    let whileAwaitingPrompt = await runAbortScenario(~awaitingPrompt=true)
+    let whileNotAwaitingPrompt = await runAbortScenario(~awaitingPrompt=false)
+    Assert.deepStrictEqual(
+      (whileAwaitingPrompt, whileNotAwaitingPrompt),
+      (
+        (
+          Connection.Sent,
+          [Ok("A1"), Error("Aborted"), Error("Aborted"), Ok("C")],
+          ["A1", "C"],
+          ["IOTCM \"/abort.agda\" None Indirect Cmd_abort" ++ NodeJs.Os.eol],
+        ),
+        (
+          Connection.Idle,
+          [Ok("A1"), Ok("B"), Ok("A2"), Ok("C")],
+          ["A1", "B", "A2", "C"],
+          [],
+        ),
+      ),
+    )
+  })
+})
