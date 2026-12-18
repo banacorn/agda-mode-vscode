@@ -494,6 +494,21 @@ let activateWithoutContext = (
   // on document change
   ExtensionEvents.onDocumentChange(event => {
     let eventDocument = VSCode.TextDocumentChangeEvent.document(event)
+    // cached highlighting is for an unchanged file only: drop it on the first edit, and keep
+    // an empty one, so a request still in flight stops painting and nothing is asked again.
+    // VS Code also fires this event with no edit, such as when the dirty state changes
+    if (
+      !isIgnored(eventDocument) &&
+      event->VSCode.TextDocumentChangeEvent.contentChanges->Array.length != 0
+    ) {
+      switch Registry.get(eventDocument) {
+      | Some({content: Cached(tokens)} as entry) =>
+        Tokens.reset(tokens)
+        entry.content = Cached(Tokens.make(Some(entry.semanticTokens)))
+        entry.semanticTokens->Resource.set([])
+      | _ => ()
+      }
+    }
     // an ignored document shares its fileName with the file's, and so its Registry key
     let state = isIgnored(eventDocument)
       ? None
