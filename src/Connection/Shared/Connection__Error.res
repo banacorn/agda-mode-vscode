@@ -252,10 +252,13 @@ type t =
   | Establish(Establish.t)
   | CommWithAgda(CommWithAgda.t)
   | CommWithALS(CommWithALS.t)
+  // dropped from the request queue by an Abort before it was sent
+  | Aborted
 
 let toString = x =>
   switch x {
   | Establish(e) => ("Cannot Establish Connection", Establish.toString(e))
   | CommWithAgda(e) => CommWithAgda.toString(e)
   | CommWithALS(e) => CommWithALS.toString(e)
+  | Aborted => ("Aborted", "Agda was interrupted before this request was sent.")
   }
