@@ -17,6 +17,17 @@ let withQueuedLoad = async (state: State.t, task) => {
   }
 }
 
+// Whether a request was aborted, and whether its document needs a load after an abort,
+// once `response` to `request` has arrived. `DoneAborting` flags the document. Only the
+// interaction points of a load (or compile) that was not aborted clear the flag: Agda can
+// report them just before the abort wins, and they arrive after `DoneAborting`.
+let updateNeedsLoad = (request: Request.t, ~aborted, response: Response.t, needsLoad) =>
+  switch (response, request) {
+  | (DoneAborting, _) => (true, true)
+  | (InteractionPoints(_), Load | Compile) if !aborted => (false, false)
+  | _ => (aborted, needsLoad)
+  }
+
 let sendRequest = async (
   state: State.t,
   handleResponse: Response.t => promise<unit>,
@@ -29,7 +40,16 @@ let sendRequest = async (
     handler: Response.t => promise<unit>,
   ) => {
     let composedHandler = state.middlewares->Array.reduceRight(handler, (h, mw) => mw(h))
+    let aborted = ref(false)
     let onResponse = async response => {
+      let (wasAborted, needsLoad) = updateNeedsLoad(
+        request,
+        ~aborted=aborted.contents,
+        response,
+        state.needsLoadAfterAbort,
+      )
+      aborted := wasAborted
+      state.needsLoadAfterAbort = needsLoad
       let _ = await Registry__Connection.withOwnerContext(state.id, () => composedHandler(response))
       state.channels.log->Chan.emit(ResponseHandled(response))
     }
@@ -41,6 +61,15 @@ let sendRequest = async (
     //  2. all responses have been handled
     let result = await Registry__Connection.execute(state.id, async connection => {
       switch request {
+      // checked when the request reaches the connection, not when it is made: a request
+      // queued behind the one that was interrupted is made before the abort is known
+      | request if state.needsLoadAfterAbort && Request.usesGoals(request) =>
+        await State__View.Panel.display(
+          state,
+          Error("Agda was interrupted"),
+          [Item.plainText("Load the file again before working on its goals.")],
+        )
+        Ok()
       | Load =>
         // Take connection ownership first: a queued user load must not block
         // the automatic load dispatched by the Case request ahead of it.

@@ -76,6 +76,48 @@ let toString = x =>
   | Highlight(_, _, _) => "Highlight"
   }
 
+// Does the request name a goal, or fill goals by their indices? After an abort, Agda has
+// forgotten its goals, and it would load the file again from disk before running it, so
+// the indices may no longer be the ones on screen.
+let usesGoals = x =>
+  switch x {
+  | SolveConstraints(_, _)
+  | SolveConstraintsGlobal(_)
+  | Give(_)
+  | GiveForce(_)
+  | Refine(_)
+  | RefinePatternLambda(_)
+  | ElaborateAndGive(_, _, _)
+  | Auto(_, _)
+  | AutoAll(_)
+  | Case(_)
+  | HelperFunctionType(_, _, _)
+  | InferType(_, _, _)
+  | Context(_, _)
+  | GoalType(_, _)
+  | GoalTypeAndContext(_, _)
+  | GoalTypeContextAndInferredType(_, _, _)
+  | GoalTypeContextAndCheckedType(_, _, _)
+  | ModuleContents(_, _, _)
+  | ComputeNormalForm(_, _, _)
+  | WhyInScope(_, _)
+  | Highlight(_, _, _) => true
+  | Load
+  | Compile
+  | LoadHighlightingInfo
+  | ToggleDisplayOfImplicitArguments
+  | ToggleDisplayOfIrrelevantArguments
+  | SetDisplayOfImplicitArguments(_)
+  | SetDisplayOfIrrelevantArguments(_)
+  | ShowConstraints(_)
+  | ShowGoals(_)
+  | SearchAbout(_, _)
+  | InferTypeGlobal(_, _)
+  | ModuleContentsGlobal(_, _)
+  | ComputeNormalFormGlobal(_, _)
+  | WhyInScopeGlobal(_) => false
+  }
+
 // How much highlighting should be sent to the user interface?
 type highlightingLevel =
   | None

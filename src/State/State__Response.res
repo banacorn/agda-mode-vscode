@@ -341,7 +341,10 @@ let rec handle = async (
         ->Array.map(solveOne)
         ->Util.Promise_.oneByOne
       let size = Array.length(solutions)
-      if size == 0 {
+      // after an abort the Gives were refused: keep what the panel says about that
+      if state.needsLoadAfterAbort {
+        ()
+      } else if size == 0 {
         await State__View.Panel.display(state, Error("No solutions found"), [])
       } else {
         await State__View.Panel.display(state, Success(string_of_int(size) ++ " goals solved"), [])

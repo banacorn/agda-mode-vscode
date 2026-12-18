@@ -222,19 +222,19 @@ describe("Abort", () => {
   })
 })
 
-// A native Agda endpoint whose process only records what is written to it, and whose
-// responses are whatever the test emits on `chan`
+// A native Agda endpoint whose process passes what is written to it to `onWrite`, and
+// whose responses are whatever the test emits on `chan`
 let makeEndpoint: (
-  array<string>,
+  string => unit,
   Chan.t<result<Parser.Incr.Gen.t<Response.Prioritized.t>, Connection__Error.CommWithAgda.t>>,
-) => Connection__Endpoint__Agda.t = %raw(`(writes, chan) => ({
+) => Connection__Endpoint__Agda.t = %raw(`(onWrite, chan) => ({
   process: {
     chan: { removeAllListeners: () => {} },
     status: {
       TAG: "Created",
       _0: {
         process: {
-          stdin: { write: buffer => { writes.push(buffer.toString()); return true } },
+          stdin: { write: buffer => { onWrite(buffer.toString()); return true } },
           kill: () => true,
         },
         promiseOnExit: Promise.resolve({ TAG: "OnExit", _0: 0 }),
@@ -253,7 +253,7 @@ describe("Abort helpers", () => {
     module Agda = Connection__Endpoint__Agda
     let writes = []
     let chan = Chan.make()
-    let conn = makeEndpoint(writes, chan)
+    let conn = makeEndpoint(write => writes->Array.push(write), chan)
     let results = []
 
     results->Array.push(Agda.abort(conn, "A"))
@@ -275,6 +275,179 @@ describe("Abort helpers", () => {
         [false, true, false, true, false],
         ["R1", "B", "R2", "D"]->Array.map(payload => payload ++ NodeJs.Os.eol),
       ),
+    )
+  })
+
+  Async.it("should refuse a goal request queued before DoneAborting arrived", async () => {
+    let editor = await File.open_(Path.asset("Abort.agda"))
+    let document = editor->VSCode.TextEditor.document
+    let channels = {
+      State.inputMethod: Chan.make(),
+      responseHandled: Chan.make(),
+      commandHandled: Chan.make(),
+      log: Chan.make(),
+    }
+    let state = State.make(
+      "abort-test",
+      Mock.Platform.makeBasic(),
+      channels,
+      Path.globalStorageUri,
+      Path.extensionUri,
+      Memento.make(None),
+      editor,
+      None,
+    )
+    let text = Editor.Text.getAll(document)
+    let start = text->String.indexOf("{! zero !}")
+    let goal: Goal.t = {index: 0, indexString: "0", start, end: start + String.length("{! zero !}")}
+
+    let writes = await FakePanel.withInstalled(async _ => {
+      let chan = Chan.make()
+      let writes = []
+      let (firstWritten, resolveFirstWritten, _) = Util.Promise_.pending()
+      let endpoint = makeEndpoint(write => {
+        writes->Array.push(write)
+        resolveFirstWritten()
+        // a Give written by mistake still gets its prompt, so the test ends either way
+        if write->String.includes("Cmd_give") {
+          Promise.resolve()
+          ->Promise.thenResolve(_ => chan->Chan.emit(Ok(Parser.Incr.Gen.Stop)))
+          ->ignore
+        }
+      }, chan)
+      await Registry__Connection.shutdown()
+      let _ = await Registry__Connection.acquire("mock", async () => Ok(
+        Connection.Agda(endpoint, "mock", "2.8.0"),
+      ))
+
+      let running = State__Connection.sendRequest(state, _ => Promise.resolve(), ShowConstraints(AsIs))
+      await firstWritten
+      // the Give is in the queue once it is logged as sent, before DoneAborting arrives
+      let giveQueued = Log.on(state.channels.log, log =>
+        switch log {
+        | RequestSent(Give(_)) => true
+        | _ => false
+        }
+      )
+      let give = State__Connection.sendRequest(state, _ => Promise.resolve(), Give(goal))
+      await giveQueued
+      chan->Chan.emit(Ok(Parser.Incr.Gen.Yield(Response.Prioritized.NonLast(DoneAborting))))
+      chan->Chan.emit(Ok(Parser.Incr.Gen.Stop))
+      await running
+      await give
+      await Registry__Connection.shutdown()
+      writes
+    })
+
+    Assert.deepStrictEqual(
+      writes->Array.filterMap(write =>
+        write
+        ->String.match(%re("/Cmd_\w+/"))
+        ->Option.flatMap(matched => matched->Array.get(0)->Option.flatMap(x => x))
+      ),
+      ["Cmd_constraints"],
+    )
+  })
+
+  Async.it("usesGoals", async () => {
+    let goal: Goal.t = {index: 0, indexString: "0", start: 0, end: 0}
+    let requests: array<Request.t> = [
+      Load,
+      Compile,
+      LoadHighlightingInfo,
+      ToggleDisplayOfImplicitArguments,
+      ToggleDisplayOfIrrelevantArguments,
+      SetDisplayOfImplicitArguments(true),
+      SetDisplayOfIrrelevantArguments(true),
+      ShowConstraints(AsIs),
+      SolveConstraints(AsIs, goal),
+      SolveConstraintsGlobal(AsIs),
+      ShowGoals(AsIs),
+      SearchAbout(AsIs, "x"),
+      Give(goal),
+      GiveForce(goal),
+      Refine(goal),
+      RefinePatternLambda(goal),
+      ElaborateAndGive(AsIs, "x", goal),
+      Auto(AsIs, goal),
+      AutoAll(AsIs),
+      Case(goal),
+      HelperFunctionType(AsIs, "x", goal),
+      InferType(AsIs, "x", goal),
+      InferTypeGlobal(AsIs, "x"),
+      Context(AsIs, goal),
+      GoalType(AsIs, goal),
+      GoalTypeAndContext(AsIs, goal),
+      GoalTypeContextAndInferredType(AsIs, "x", goal),
+      GoalTypeContextAndCheckedType(AsIs, "x", goal),
+      ModuleContents(AsIs, "x", goal),
+      ModuleContentsGlobal(AsIs, "x"),
+      ComputeNormalForm(DefaultCompute, "x", goal),
+      ComputeNormalFormGlobal(DefaultCompute, "x"),
+      WhyInScope("x", goal),
+      WhyInScopeGlobal("x"),
+      Highlight(0, 0, 0),
+    ]
+    Assert.deepStrictEqual(
+      requests->Array.map(request => (Request.toString(request), Request.usesGoals(request))),
+      [
+        ("Load", false),
+        ("Compile", false),
+        ("LoadHighlightingInfo", false),
+        ("ToggleDisplayOfImplicitArguments", false),
+        ("ToggleDisplayOfIrrelevantArguments", false),
+        ("SetDisplayOfImplicitArguments", false),
+        ("SetDisplayOfIrrelevantArguments", false),
+        ("ShowConstraints", false),
+        ("SolveConstraints", true),
+        ("SolveConstraintsGlobal", true),
+        ("ShowGoals", false),
+        ("SearchAbout", false),
+        ("Give", true),
+        ("GiveForce", true),
+        ("Refine", true),
+        ("RefinePatternLambda", true),
+        ("ElaborateAndGive", true),
+        ("Auto", true),
+        ("AutoAll", true),
+        ("Case", true),
+        ("HelperFunctionType", true),
+        ("InferType", true),
+        ("InferTypeGlobal", false),
+        ("Context", true),
+        ("GoalType", true),
+        ("GoalTypeAndContext", true),
+        ("GoalTypeContextAndInferredType", true),
+        ("GoalTypeContextAndCheckedType", true),
+        ("ModuleContents", true),
+        ("ModuleContentsGlobal", false),
+        ("ComputeNormalForm", true),
+        ("ComputeNormalFormGlobal", false),
+        ("WhyInScope", true),
+        ("WhyInScopeGlobal", false),
+        ("Highlight", true),
+      ],
+    )
+  })
+
+  Async.it("updateNeedsLoad", async () => {
+    let goal: Goal.t = {index: 0, indexString: "0", start: 0, end: 0}
+    // (whether the request was aborted, the flag) after `responses`, from `needsLoad`
+    let run = (request, responses, needsLoad) =>
+      responses->Array.reduce((false, needsLoad), ((aborted, needsLoad), response) =>
+        State__Connection.updateNeedsLoad(request, ~aborted, response, needsLoad)
+      )
+    Assert.deepStrictEqual(
+      [
+        // the interaction points of an interrupted load, handled after DoneAborting
+        run(Request.Load, [Response.DoneAborting, InteractionPoints([0])], false),
+        run(Load, [InteractionPoints([0])], true),
+        run(Compile, [InteractionPoints([0])], true),
+        run(Give(goal), [InteractionPoints([0])], true),
+        // an interrupted goal request flags its document too
+        run(Give(goal), [DoneAborting], false),
+      ],
+      [(true, true), (false, false), (false, false), (false, true), (true, true)],
     )
   })
 })

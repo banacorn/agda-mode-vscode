@@ -302,7 +302,8 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         | InteractionPoints(_) =>
           let handleAndDisplayCount = async () => {
             await State__Response.handle(state, dispatchCommand, response)
-            if !displayed.contents {
+            // after an abort, keep what the panel says about it
+            if !displayed.contents && !state.needsLoadAfterAbort {
               let size = Array.length(state.filledRanges)
               if size == 0 {
                 await State__View.Panel.display(state, Error("No solutions found"), [])
