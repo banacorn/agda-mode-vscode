@@ -386,9 +386,10 @@ let activateWithoutContext = (
         Tokens.applyDecorations(tokens, editor)
       | Some(Empty) | None =>
         // ask the running Agda for the highlighting it cached for this file; Agda keeps it
-        // only in memory, so never start Agda for this
+        // only in memory, so never start Agda for this. Agda reads the file from disk, so
+        // its offsets would not match a buffer with unsaved edits
         switch (refuseCommand(document), Registry__Connection.activeConnection()) {
-        | (None, Some(Agda(_, _, _))) =>
+        | (None, Some(Agda(_, _, _))) if !(document->VSCode.TextDocument.isDirty) =>
           CachedHighlighting.request(editor, channels.log)->Promise.done
         | _ => ()
         }
