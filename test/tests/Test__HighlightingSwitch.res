@@ -7,51 +7,12 @@ open Test__Util
 //
 //   AGDA_TEST_GLOB="Test__HighlightingSwitch.bs.js" npm test
 
-type uint32Array
-@val @scope("Array") external uint32ArrayToArray: uint32Array => array<int> = "from"
-
-// the semantic tokens provider and its legend, invoked through VS Code's own commands
-@module("vscode") @scope("commands")
-external provideDocumentSemanticTokens: (
-  @as("vscode.provideDocumentSemanticTokens") _,
-  VSCode.Uri.t,
-) => promise<Nullable.t<{"data": uint32Array}>> = "executeCommand"
-@module("vscode") @scope("commands")
-external provideDocumentSemanticTokensLegend: (
-  @as("vscode.provideDocumentSemanticTokensLegend") _,
-  VSCode.Uri.t,
-) => promise<{"tokenTypes": array<string>}> = "executeCommand"
 @module("vscode") @scope("commands")
 external executeDefinitionProvider: (
   @as("vscode.executeDefinitionProvider") _,
   VSCode.Uri.t,
   VSCode.Position.t,
 ) => promise<array<VSCode.LocationLink.t>> = "executeCommand"
-
-// The semantic tokens VS Code gets for the file, as (line, character, length, token type)
-let readSemanticTokens = async uri => {
-  let legend = await provideDocumentSemanticTokensLegend(uri)
-  switch (await provideDocumentSemanticTokens(uri))->Nullable.toOption {
-  | None => []
-  | Some(tokens) =>
-    // each token is 5 numbers: delta line, delta start character, length, type, modifiers
-    let data = tokens["data"]->uint32ArrayToArray
-    let line = ref(0)
-    let character = ref(0)
-    Array.fromInitializer(~length=Array.length(data) / 5, i => {
-      let deltaLine = data->Array.getUnsafe(5 * i)
-      let deltaCharacter = data->Array.getUnsafe(5 * i + 1)
-      line := line.contents + deltaLine
-      character := (deltaLine == 0 ? character.contents : 0) + deltaCharacter
-      (
-        line.contents,
-        character.contents,
-        data->Array.getUnsafe(5 * i + 2),
-        legend["tokenTypes"]->Array.getUnsafe(data->Array.getUnsafe(5 * i + 3)),
-      )
-    })
-  }
-}
 
 // "path line:character-line:character" of where a definition leads
 let locationLinkToString: VSCode.LocationLink.t => string = %raw(`link => {
