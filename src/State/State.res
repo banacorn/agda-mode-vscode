@@ -92,6 +92,9 @@ type t = {
   // offset of the text filled into it, and the length of the document after that text, for
   // highlighting the text after the operation
   mutable filledRanges: array<(int, int, int)>,
+  // a request of this document was interrupted by an abort, so Agda has forgotten its
+  // goals: goal requests are refused until a load of it succeeds
+  mutable needsLoadAfterAbort: bool,
 }
 
 let make = (
@@ -127,6 +130,7 @@ let make = (
   middlewares: [],
   isInRefineOrGiveOperation: false,
   filledRanges: [],
+  needsLoadAfterAbort: false,
 }
 
 // construction/destruction
