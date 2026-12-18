@@ -1,6 +1,8 @@
 type t =
   | Load
   | Compile
+  // the highlighting Agda cached for an unchanged file it has visited, without checking it
+  | LoadHighlightingInfo(string)
   | ToggleDisplayOfImplicitArguments
   | ToggleDisplayOfIrrelevantArguments
   | SetDisplayOfImplicitArguments(bool)
@@ -39,6 +41,7 @@ let toString = x =>
   switch x {
   | Load => "Load"
   | Compile => "Compile"
+  | LoadHighlightingInfo(_) => "LoadHighlightingInfo"
   | ToggleDisplayOfImplicitArguments => "ToggleDisplayOfImplicitArguments"
   | ToggleDisplayOfIrrelevantArguments => "ToggleDisplayOfIrrelevantArguments"
   | SetDisplayOfImplicitArguments(_) => "SetDisplayOfImplicitArguments"
@@ -111,6 +114,9 @@ let encode = (
   | Load => `${commonPart(NonInteractive)}( Cmd_load "${filepath}" [] )`
 
   | Compile => `${commonPart(NonInteractive)}( Cmd_compile ${backend} "${filepath}" [] )`
+
+  | LoadHighlightingInfo(filepath) =>
+    `${commonPart(NonInteractive)}( Cmd_load_highlighting_info "${filepath}" )`
 
   | ToggleDisplayOfImplicitArguments => `${commonPart(NonInteractive)}( ToggleImplicitArgs )`
 

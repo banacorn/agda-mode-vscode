@@ -3,6 +3,8 @@ module Module: {
     // what an entry holds besides its semantic tokens
     type content =
       | Empty
+      // the highlighting Agda cached for the file, painted without loading it
+      | Cached(Tokens.t)
       | Loaded(State.t)
 
     type t = {
@@ -15,6 +17,8 @@ module Module: {
   }
 
   let get: VSCode.TextDocument.t => option<Entry.t>
+  // the entry of the document, made empty if it has none
+  let ensureEntry: VSCode.TextDocument.t => Entry.t
   let getAll: unit => array<Entry.t>
   let add: (VSCode.TextDocument.t, State.t) => unit
   let remove: VSCode.TextDocument.t => unit
@@ -31,6 +35,7 @@ module Module: {
 
     type content =
       | Empty
+      | Cached(Tokens.t)
       | Loaded(State.t)
 
     type t = {
@@ -41,7 +46,7 @@ module Module: {
     let state = entry =>
       switch entry.content {
       | Loaded(state) => Some(state)
-      | Empty => None
+      | Empty | Cached(_) => None
       }
 
     // a new Entry with a pending promise for SemanticTokens
@@ -64,6 +69,15 @@ module Module: {
   let key = document => document->VSCode.TextDocument.uri->VSCode.Uri.toString
 
   let get = document => dict->Dict.get(key(document))
+
+  let ensureEntry = document =>
+    switch get(document) {
+    | Some(entry) => entry
+    | None =>
+      let entry = Entry.makeEmpty()
+      dict->Dict.set(key(document), entry)
+      entry
+    }
   let getAll = () => dict->Dict.valuesToArray
 
   // Adds an instantiated State to the Registry
@@ -76,6 +90,10 @@ module Module: {
     | Some(entry) =>
       switch entry.content {
       | Loaded(_) => () // already loaded, keep the State
+      | Cached(tokens) =>
+        // the State takes over from the cached highlighting
+        Tokens.reset(tokens)
+        dict->Dict.set(key(document), Entry.makeLoaded(state))
       | Empty =>
         let newEntry = Entry.makeLoaded(state)
         dict->Dict.set(key(document), newEntry)
@@ -93,6 +111,7 @@ module Module: {
       Dict.delete(dict, key)
       switch entry.content {
       | Empty => ()
+      | Cached(tokens) => Tokens.reset(tokens)
       | Loaded(state) =>
         let _ = await State.destroy(state, false)
       }
@@ -120,23 +139,15 @@ module Module: {
       key' != key(document) &&
         switch entry.content {
         | Loaded(state) => state.id == document->VSCode.TextDocument.fileName
-        | Empty => false
+        | Empty | Cached(_) => false
         }
     )
 
   // Requesting Semantic Tokens
   let requestSemanticTokens = async document => {
-    switch get(document) {
-    | Some(entry) =>
-      let tokens = await entry.semanticTokens->Resource.get
-      tokens
-    | None =>
-      // entry not found, create a new one
-      let entry = Entry.makeEmpty()
-      dict->Dict.set(key(document), entry)
-      let tokens = await entry.semanticTokens->Resource.get
-      tokens
-    }
+    let entry = ensureEntry(document)
+    let tokens = await entry.semanticTokens->Resource.get
+    tokens
   }
 }
 
