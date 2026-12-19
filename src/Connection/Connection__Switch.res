@@ -303,11 +303,11 @@ let switchAgdaVersion = async (state: State.t, selectedPath: string) => {
   | Ok(conn) =>
     try {
       Util.log("[ debug ] switchAgdaVersion: connection succeeded", Core.toString(conn))
+      // before closing the old Agda: a command waiting for it to close connects right after
+      await Memento.PreferredCandidate.set(state.memento, Some(selectedPath))
       await Registry__Connection.shutdown()
       // the new Agda starts with both hidden
       await State__View.Panel.setArgumentVisibility(state, false, false)
-
-      await Memento.PreferredCandidate.set(state.memento, Some(selectedPath))
 
       await State__View.Panel.displayConnectionStatus(state, Some(conn))
       await State__View.Panel.display(
