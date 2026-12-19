@@ -65,6 +65,8 @@ let sendRequest = async (
           Connection.sendRequest(connection, state.document, request, onResponse, onDrop)
         )
       switch request {
+      // the document may have been closed while the request waited for its turn
+      | _ if state.destroyed => Ok()
       // checked when the request reaches the connection, not when it is made: a request
       // queued behind the one that was interrupted is made before the abort is known
       | request if state.needsLoadAfterAbort && Request.usesGoals(request) =>
