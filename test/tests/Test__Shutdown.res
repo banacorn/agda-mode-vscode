@@ -122,6 +122,42 @@ describe("Shutdown", () => {
     Assert.deepStrictEqual(result, ([], 1))
   })
 
+  Async.it("a document closed while its request waits sends nothing to Agda", async () => {
+    let result = await FakePanel.withInstalled(async _ => {
+      // while Agda is still starting
+      let state = await makeState("closed-connecting", "Abort.agda", Memento.make(None))
+      let (connection, writes) = makeAnsweringConnection()
+      let (connected, connect, _) = Util.Promise_.pending()
+      let other = Registry__Connection.acquire("other", () => connected)
+      let request = send(state, Load)
+      let _ = await State.destroy(state, false)
+      connect(Ok(connection))
+      let _ = await other
+      await request
+      let sentAfterConnecting = commands(writes)
+      await Registry__Connection.shutdown()
+
+      // behind a request of another document
+      let state = await makeState("closed-queued", "Abort.agda", Memento.make(None))
+      let (connection, writes) = makeAnsweringConnection()
+      let _ = await Registry__Connection.acquire("other", async () => Ok(connection))
+      let (gate, openGate, _) = Util.Promise_.pending()
+      let running = Registry__Connection.execute("other", async _ => Ok(await gate))
+      let requestQueued = queued(state)
+      let request = send(state, Load)
+      await requestQueued
+      let _ = await State.destroy(state, false)
+      openGate()
+      let _ = await running
+      await request
+      let sentAfterQueue = commands(writes)
+      await Registry__Connection.shutdown()
+
+      (sentAfterConnecting, sentAfterQueue)
+    })
+    Assert.deepStrictEqual(result, ([], []))
+  })
+
   Async.it("closing the connection ends its running and queued requests", async () => {
     await FakePanel.withInstalled(async _ => {
       let loading = await makeState("loading", "Abort.agda", Memento.make(None))
