@@ -108,6 +108,32 @@ let activeConnection = (): option<Core.t> =>
   | _ => None
   }
 
+// Ends every request that awaits an answer, for when the connection closes
+let cutOffs: ref<array<unit => unit>> = ref([])
+
+// Runs `task` while the connection is open, and ends with `Closed` when the connection closes
+// first: a closed connection never answers, and whatever waits for it would hang.
+let untilClosed = async (
+  connection: Core.t,
+  task: unit => promise<result<'a, Core.Error.t>>,
+): result<'a, Core.Error.t> =>
+  switch status.contents {
+  | Active(resource) if resource.connection === connection =>
+    let (closed, close, _) = Util.Promise_.pending()
+    let cutOff = () => close(Error(Core.Error.Closed))
+    cutOffs.contents->Array.push(cutOff)
+    let forget = () => cutOffs := cutOffs.contents->Array.filter(other => other !== cutOff)
+    switch await Promise.race([task(), closed]) {
+    | result =>
+      forget()
+      result
+    | exception exn =>
+      forget()
+      raise(exn)
+    }
+  | _ => Error(Core.Error.Closed)
+  }
+
 //
 // Lifecycle Helpers
 //
@@ -118,6 +144,7 @@ let terminate = async (resource: Resource.t) => {
   | _ =>
     let (connectionDestroyed, resolve, _) = Util.Promise_.pending()
     status := Closing(connectionDestroyed)
+    cutOffs.contents->Array.forEach(cutOff => cutOff())
     let destroyError = ref(None)
     // Util.log("Registry__Connection: Terminating connection", ())
     let _ = switch await Core.destroy(Some(resource.connection), Chan.make()) {
@@ -304,11 +331,6 @@ let execute: (
       resolve()
     }
 
-    let staleConnectionError = () => {
-      let err = Core.Error.Establish(Core.Error.Establish.mergeMany([]))
-      Error(err)
-    }
-
     switch await previousTaskDone {
     | _ if abortCount.contents != abortsBefore =>
       cleanup()
@@ -327,7 +349,7 @@ let execute: (
         }
       | _ =>
         cleanup()
-        staleConnectionError()
+        Error(Core.Error.Closed)
       }
     | exception exn =>
       cleanup()
@@ -343,14 +365,12 @@ let execute: (
       // Fallback for environments without async context propagation support.
       resource.currentOwnerId == Some(id)
     }
-    if canBypassQueue {
-      await task(resource.connection)
-    } else {
-      await runSerialized(resource)
-    }
-  | _ =>
-    let err = Core.Error.Establish(Core.Error.Establish.mergeMany([]))
-    Error(err)
+    // the whole request ends when the connection closes, even while it waits in the queue,
+    // or for something other than Agda, such as a save
+    await untilClosed(resource.connection, () =>
+      canBypassQueue ? task(resource.connection) : runSerialized(resource)
+    )
+  | _ => Error(Core.Error.Closed)
   }
 }
 

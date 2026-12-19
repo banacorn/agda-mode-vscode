@@ -313,7 +313,9 @@ let switchAgdaVersion = async (state: State.t, selectedPath: string) => {
       await State__View.Panel.display(
         state,
         AgdaModeVscode.View.Header.Success("Switched to " ++ Core.toString(conn)),
-        [],
+        state.needsLoadAfterAbort
+          ? [AgdaModeVscode.Item.plainText("Load the file again before working on its goals.")]
+          : [],
       )
       switch conn {
       | Agda(_, path, version) =>

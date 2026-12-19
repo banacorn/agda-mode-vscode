@@ -254,6 +254,8 @@ type t =
   | CommWithALS(CommWithALS.t)
   // dropped from the request queue by an Abort before it was sent
   | Aborted
+  // its connection was closed before Agda answered
+  | Closed
 
 let toString = x =>
   switch x {
@@ -261,4 +263,5 @@ let toString = x =>
   | CommWithAgda(e) => CommWithAgda.toString(e)
   | CommWithALS(e) => CommWithALS.toString(e)
   | Aborted => ("Aborted", "Agda was interrupted before this request was sent.")
+  | Closed => ("Agda was interrupted", "Load the file again before working on its goals.")
   }
