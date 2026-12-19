@@ -95,6 +95,8 @@ type t = {
   // a request of this document was interrupted by an abort, so Agda has forgotten its
   // goals: goal requests are refused until a load of it succeeds
   mutable needsLoadAfterAbort: bool,
+  // set once `destroy` starts: nothing more is sent to Agda or displayed for this document
+  mutable destroyed: bool,
 }
 
 let make = (
@@ -131,10 +133,12 @@ let make = (
   isInRefineOrGiveOperation: false,
   filledRanges: [],
   needsLoadAfterAbort: false,
+  destroyed: false,
 }
 
 // construction/destruction
 let destroy = async (state, alsoRemoveFromRegistry) => {
+  state.destroyed = true
   state.channels.log->Chan.emit(Others("State.destroy: Starting destruction"))
   await state.goals->Goals.waitUntilNotBusy
   state.channels.log->Chan.emit(Others("State.destroy: Goals are not busy"))

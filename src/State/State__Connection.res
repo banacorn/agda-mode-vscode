@@ -100,6 +100,8 @@ let sendRequest = async (
     })
 
     switch result {
+    // displaying would open the panel again
+    | _ if state.destroyed => ()
     // dropped by an Abort: the interrupted request already displays "Aborted"
     | Error(Aborted) => ()
     | Error(error) => await State__View.Panel.displayConnectionError(state, error)
@@ -115,31 +117,33 @@ let sendRequest = async (
     }
   }
 
-  state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationStarted)))
-  let freshEstablishStarted = ref(false)
-  let make = () => {
-    freshEstablishStarted := true
-    state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(FreshEstablishStarted)))
-    Connection.makeWithFallback(
-      state.platformDeps,
-      state.memento,
-      state.globalStorageUri,
-      Config.Connection.getAgdaPaths(),
-      state.channels.log,
-      ~cwd=Connection.workingDirectoryForDocument(state.document),
-    )
-  }
-
-  switch await Registry__Connection.acquire(state.id, make) {
-  | Error(error) =>
-    state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationFailed)))
-    await State__View.Panel.displayConnectionError(state, error)
-  | Ok(connection) =>
-    if !freshEstablishStarted.contents {
-      state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ExistingConnectionReused)))
+  if !state.destroyed {
+    state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationStarted)))
+    let freshEstablishStarted = ref(false)
+    let make = () => {
+      freshEstablishStarted := true
+      state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(FreshEstablishStarted)))
+      Connection.makeWithFallback(
+        state.platformDeps,
+        state.memento,
+        state.globalStorageUri,
+        Config.Connection.getAgdaPaths(),
+        state.channels.log,
+        ~cwd=Connection.workingDirectoryForDocument(state.document),
+      )
     }
-    state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationSucceeded)))
-    await sendRequestAndHandleResponses(connection, state, request, handleResponse)
+
+    switch await Registry__Connection.acquire(state.id, make) {
+    | Error(error) =>
+      state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationFailed)))
+      await State__View.Panel.displayConnectionError(state, error)
+    | Ok(connection) =>
+      if !freshEstablishStarted.contents {
+        state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ExistingConnectionReused)))
+      }
+      state.channels.log->Chan.emit(Log.Connection(Log.Connection.ActivationFlow(ActivationSucceeded)))
+      await sendRequestAndHandleResponses(connection, state, request, handleResponse)
+    }
   }
 }
 
