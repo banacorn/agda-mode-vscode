@@ -60,15 +60,15 @@ let sendRequest = async (
     //  1. the result of connection has been displayed
     //  2. all responses have been handled
     let result = await Registry__Connection.execute(state.id, async connection => {
+      let send = () =>
+        Registry__Connection.untilClosed(connection, () =>
+          Connection.sendRequest(connection, state.document, request, onResponse, onDrop)
+        )
       switch request {
       // checked when the request reaches the connection, not when it is made: a request
       // queued behind the one that was interrupted is made before the abort is known
       | request if state.needsLoadAfterAbort && Request.usesGoals(request) =>
-        await State__View.Panel.display(
-          state,
-          Error("Agda was interrupted"),
-          [Item.plainText("Load the file again before working on its goals.")],
-        )
+        await State__View.Panel.displayConnectionError(state, Closed)
         Ok()
       | Load =>
         // Take connection ownership first: a queued user load must not block
@@ -80,13 +80,7 @@ let sendRequest = async (
           let _ = await VSCode.TextDocument.save(state.document)
           Tokens.beginLoad(state.tokens, state.document)
           try {
-            let result = await Connection.sendRequest(
-              connection,
-              state.document,
-              request,
-              onResponse,
-              onDrop,
-            )
+            let result = await send()
             Tokens.endLoad(state.tokens)
             result
           } catch {
@@ -95,7 +89,7 @@ let sendRequest = async (
             raise(exn)
           }
         })
-      | _ => await Connection.sendRequest(connection, state.document, request, onResponse, onDrop)
+      | _ => await send()
       }
     })
 
@@ -104,6 +98,11 @@ let sendRequest = async (
     | _ if state.destroyed => ()
     // dropped by an Abort: the interrupted request already displays "Aborted"
     | Error(Aborted) => ()
+    | Error(Closed) =>
+      // responses still being handled must not clear the flag
+      aborted := true
+      state.needsLoadAfterAbort = true
+      await State__View.Panel.displayConnectionError(state, Closed)
     | Error(error) => await State__View.Panel.displayConnectionError(state, error)
     | Ok() =>
       // display the connection state

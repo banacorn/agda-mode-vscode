@@ -170,6 +170,38 @@ describe("Abort", () => {
     )
   })
 
+  Async.it("should be able to load again after a Restart in another document cut its load off", async () => {
+    let ctx = await AgdaMode.makeAndLoad("Abort.agda")
+    let _ = await AgdaMode.makeAndLoad("AbortOther.agda")
+    let loop = await appendLoop(ctx)
+    let (running, resolveRunning, _) = Util.Promise_.pending()
+    ctx.state.middlewares
+    ->Array.push(handler => async response => {
+      switch response {
+      | Response.RunningInfo(_, _, _) => resolveRunning("running")
+      | _ => ()
+      }
+      await handler(response)
+    })
+    ->ignore
+    pushedOnto := Some(ctx.state)
+    let _ = await File.open_(ctx.filepath)
+    let load = executeCommand("agda-mode.load")
+    let started = await Promise.race([running, load->Promise.thenResolve(_ => "finished")])
+    Assert.deepStrictEqual(started, "running")
+    let _ = await File.open_("AbortOther.agda"->Path.asset)
+    let _ = await executeCommand("agda-mode.restart")
+    let _ = await load
+    let header = ctx.state.panelCache.display->Option.map(((header, _)) => header)
+    ctx.state.middlewares->Array.pop->ignore
+    pushedOnto := None
+    await removeLoop(ctx, loop)
+    await AgdaMode.execute(ctx, Command.Load)
+    await AgdaMode.execute(ctx, Command.Give, ~cursor=VSCode.Position.make(9, 9))
+    let line = ctx.state.document->VSCode.TextDocument.lineAt(9)->VSCode.TextLine.text
+    Assert.deepStrictEqual((header, line), (Some(View.Header.Error("Agda was interrupted")), "one = zero"))
+  })
+
   // After an abort Agda has forgotten its goals, and before the next goal command it
   // silently loads the file again from disk, whose goals need not be the ones on screen
   Async.it("should refuse goal commands only in the aborted document, until it loads again", async () => {

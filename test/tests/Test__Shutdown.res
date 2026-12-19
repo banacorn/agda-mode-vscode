@@ -232,4 +232,26 @@ describe("Shutdown", () => {
       Assert.deepStrictEqual(sent, ["Cmd_load", "Cmd_constraints"])
     })
   })
+
+  Async.it("switching during a load keeps asking to load the file again", async () => {
+    let newPath = await Candidate.Agda.mock(~version="2.8.0", ~name="agda-shutdown-switch")
+    let display = await FakePanel.withInstalled(async _ => {
+      let state = await makeState("switching", "Abort.agda", Memento.make(None))
+      let (written, resolveWritten, _) = Util.Promise_.pending()
+      let connection = makeConnection(_ => resolveWritten())
+      let _ = await Registry__Connection.acquire("other", async () => Ok(connection))
+      send(state, Load)->ignore
+      await written
+      await Connection__Switch.switchAgdaVersion(state, newPath)
+      state.panelCache.display
+    })
+    await Candidate.Agda.destroy(newPath)
+    Assert.deepStrictEqual(
+      display,
+      Some((
+        View.Header.Success("Switched to Agda v2.8.0"),
+        [Item.plainText("Load the file again before working on its goals.")],
+      )),
+    )
+  })
 })
