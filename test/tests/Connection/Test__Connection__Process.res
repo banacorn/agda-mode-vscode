@@ -199,6 +199,67 @@ describe("Process Interface", () => {
     })
   })
 
+  describe("closing a real Agda", () => {
+    module Agda = Connection__Endpoint__Agda
+
+    // the event that the process of an endpoint not yet closed will exit with
+    let exitEvent: Agda.t => promise<Process.Event.t> = %raw(`endpoint => endpoint.process.status._0.promiseOnExit`)
+
+    let agdaPath = ref("")
+    Async.before(async () => {
+      agdaPath := (await Test__Util.AgdaMode.commandExists("agda"))
+    })
+
+    Async.it("closing an idle or a busy Agda lets it exit by itself", async () => {
+      let idle = await withTempDir(async dir => {
+        let endpoint = await Agda.make(~cwd=dir, agdaPath.contents, "")
+        let exited = exitEvent(endpoint)
+        await Agda.destroy(endpoint)
+        await exited
+      })
+
+      let (state, busy) = await withTempDir(async dir => {
+        let file = NodeJs.Path.join([dir, "Loop.agda"])
+        // Agda checks `diverge` forever, by unfolding `loop zero` without end
+        Fs.writeFileSync(
+          file,
+          `module Loop where
+open import Agda.Builtin.Equality
+data N : Set where
+  zero : N
+  suc : N -> N
+{-# TERMINATING #-}
+loop : N -> N
+loop n = loop n
+diverge : loop zero ≡ zero
+diverge = refl
+`,
+        )
+        let path = Parser.filepath(file)
+        let endpoint = await Agda.make(~cwd=dir, agdaPath.contents, "")
+        let exited = exitEvent(endpoint)
+        let (running, resolveRunning, _) = Util.Promise_.pending()
+        let settled =
+          endpoint
+          ->Agda.sendRequest(
+            `IOTCM "${path}" None Direct (Cmd_load "${path}" [])`,
+            async response =>
+              switch response {
+              | RunningInfo(_) => resolveRunning("running")
+              | _ => ()
+              },
+          )
+          ->Promise.thenResolve(_ => "finished")
+        let state = await Promise.race([running, settled])
+        await Agda.destroy(endpoint)
+        (state, await exited)
+      })
+
+      Assert.deepStrictEqual(state, "running")
+      Assert.deepStrictEqual((idle, busy), (Process.Event.OnExit(0), Process.Event.OnExit(0)))
+    })
+  })
+
   // Agda is spawned without a shell (#387), so when a signal kills it there is
   // no shell to turn the signal into an exit code, and the process has none.
   // Windows has no signals to report.
