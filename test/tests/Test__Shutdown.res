@@ -254,4 +254,23 @@ describe("Shutdown", () => {
       )),
     )
   })
+
+  Async.it("switching prefers the new Agda before closing the old one", async () => {
+    let newPath = await AgdaMode.commandExists("agda")
+    let preferred = await FakePanel.withInstalled(async _ => {
+      let memento = Memento.make(None)
+      await Memento.PreferredCandidate.set(memento, Some("/old/agda"))
+      let state = await makeState("switching", "Abort.agda", memento)
+      let preferred = ref(None)
+      let connection = makeConnection(write =>
+        if write->String.includes("Cmd_exit") {
+          preferred := Memento.PreferredCandidate.get(memento)
+        }
+      )
+      let _ = await Registry__Connection.acquire("other", async () => Ok(connection))
+      await Connection__Switch.switchAgdaVersion(state, newPath)
+      preferred.contents
+    })
+    Assert.deepStrictEqual(preferred, Some(newPath))
+  })
 })
