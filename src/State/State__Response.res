@@ -318,7 +318,10 @@ let rec handle = async (
             [Item.plainText("Unable to replace the lines of goal #" ++ string_of_int(goal.index))],
           )
         }
-        await dispatchCommand(Load)
+        // Load would display "Loading ..." and then not load a closed document
+        if !state.destroyed {
+          await dispatchCommand(Load)
+        }
       }
     | SolveAll(solutions) =>
       let solveOne = ((index, solution)) => async () => {
