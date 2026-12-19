@@ -28,7 +28,8 @@ module Module: Module = {
   let destroy = self => {
     self.chan->Chan.destroy
     self.encountedFirstPrompt = false
-    self.process->Process.destroy
+    Request.encodeShutdown->Array.forEach(payload => self.process->Process.send(payload)->ignore)
+    self.process->Process.destroyGracefully
   }
 
   let wire = (self): unit => {

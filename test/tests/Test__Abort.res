@@ -234,7 +234,7 @@ let makeEndpoint: (
       TAG: "Created",
       _0: {
         process: {
-          stdin: { write: buffer => { onWrite(buffer.toString()); return true } },
+          stdin: { on: () => {}, write: buffer => { onWrite(buffer.toString()); return true } },
           kill: () => true,
         },
         promiseOnExit: Promise.resolve({ TAG: "OnExit", _0: 0 }),
@@ -335,8 +335,10 @@ describe("Abort helpers", () => {
       chan->Chan.emit(Ok(Parser.Incr.Gen.Stop))
       await running
       await give
+      // without what the shutdown writes
+      let writesBeforeShutdown = writes->Array.copy
       await Registry__Connection.shutdown()
-      writes
+      writesBeforeShutdown
     })
 
     Assert.deepStrictEqual(

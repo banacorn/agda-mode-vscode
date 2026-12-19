@@ -128,6 +128,12 @@ type highlightingLevel =
 // prompt of its own, so it must never be sent as a request that waits for one
 let encodeAbort = filepath => `IOTCM "${filepath}" None Indirect Cmd_abort`
 
+// What makes Agda exit by itself, in the order to send it. Agda acts on `Cmd_exit` only
+// after the running command ends, so that command is aborted first. The path is empty
+// because Agda loads the file a `Cmd_exit` names, if it is not the current one, before it
+// exits. `Direct` because `Indirect` would leave a temporary highlighting file behind.
+let encodeShutdown = [`IOTCM "" None Direct Cmd_abort`, `IOTCM "" None Direct Cmd_exit`]
+
 // encode Request.t to String
 let encode = (
   document: VSCode.TextDocument.t,

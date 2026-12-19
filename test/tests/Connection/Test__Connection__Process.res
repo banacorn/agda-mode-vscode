@@ -96,8 +96,12 @@ describe("Process Interface", () => {
               },
             },
             stdin: {
-              write: function () {
+              on: function () {
+                return this;
+              },
+              write: function (buffer) {
                 stderrData(Buffer.from("backend failed\n"));
+                if (buffer.toString().includes("Cmd_exit")) handlers["close"](0);
                 return true;
               },
             },
@@ -276,6 +280,28 @@ diverge = refl
         {exitCode: None, stdout: "", stderr: "", error: Some("Process killed by signal SIGKILL")},
       )
     })
+
+    Async.it("destroyGracefully kills a process that does not exit", async () => {
+      // the child closes its stdin, so writing to it fails with EPIPE
+      let process = Process.make(
+        ~shell=false,
+        Fs.execPath,
+        ["-e", "require('node:fs').closeSync(0); console.log('ready'); setInterval(() => {}, 1000)"],
+      )
+      let exitEvent: Process.t => promise<Process.Event.t> = %raw(`process => process.status._0.promiseOnExit`)
+      let exited = exitEvent(process)
+      let (ready, resolveReady, _) = Util.Promise_.pending()
+      let _ = process->Process.onOutput(output =>
+        switch output {
+        | Stdout(_) => resolveReady()
+        | _ => ()
+        }
+      )
+      await ready
+      let _ = process->Process.send("exit")
+      await process->Process.destroyGracefully(~gracePeriod=50)
+      Assert.deepStrictEqual(await exited, Process.Event.OnSignal("SIGKILL"))
+    })
   }
 
   Async.it(
@@ -302,8 +328,12 @@ diverge = refl
               },
             },
             stdin: {
-              write: function () {
+              on: function () {
+                return this;
+              },
+              write: function (buffer) {
                 stdoutData(Buffer.from("Warning: \n"));
+                if (buffer.toString().includes("Cmd_exit")) handlers["close"](0);
                 return true;
               },
             },
