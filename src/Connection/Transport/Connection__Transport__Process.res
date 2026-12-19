@@ -32,7 +32,11 @@ module type Module = {
   type t
   // lifetime: same as the child process
   let make: (~shell: bool=?, ~cwd: string=?, string, array<string>) => t
+  // kills the process at once
   let destroy: t => promise<unit>
+  // for a process already asked to exit: waits for it to exit by itself, and kills it
+  // if it has not after `gracePeriod` milliseconds
+  let destroyGracefully: (t, ~gracePeriod: int=?) => promise<unit>
   // messaging
   let send: (t, string) => bool
   // events
@@ -143,6 +147,31 @@ module Module: Module = {
     {chan, status: Created({process, promiseOnExit})}
   }
 
+  // Forcefully kill the process: on Unix only the process itself,
+  // its children are not killed; on Windows the whole process tree
+  let kill = process =>
+    if OS.onUnix {
+      NodeJs.ChildProcess.kill(process, "SIGKILL")
+    } else {
+      // Windows tree kill
+      let pid = NodeJs.ChildProcess.pid(process)
+      try {
+        let _ = %raw(`require('child_process').execSync`)(
+          "taskkill /F /T /PID " ++ string_of_int(pid),
+        )
+      } catch {
+      | _ => ()
+      }
+
+      // Ensure this process object also observes termination, even if taskkill
+      // does not trigger a local close event path (e.g. mocked processes in tests).
+      try {
+        NodeJs.ChildProcess.kill(process, "SIGKILL")
+      } catch {
+      | _ => ()
+      }
+    }
+
   let destroy = self =>
     switch self.status {
     | Created({process, promiseOnExit}) =>
@@ -151,29 +180,7 @@ module Module: Module = {
         // Destroy the channel immediately to prevent further events
         self.chan->Chan.destroy
 
-        // Forcefully kill the process immediately: on Unix only the process itself,
-        // its children are not killed; on Windows the whole process tree
-        if OS.onUnix {
-          NodeJs.ChildProcess.kill(process, "SIGKILL")
-        } else {
-          // Windows tree kill
-          let pid = NodeJs.ChildProcess.pid(process)
-          try {
-            let _ = %raw(`require('child_process').execSync`)(
-              "taskkill /F /T /PID " ++ string_of_int(pid),
-            )
-          } catch {
-          | _ => ()
-          }
-
-          // Ensure this process object also observes termination, even if taskkill
-          // does not trigger a local close event path (e.g. mocked processes in tests).
-          try {
-            NodeJs.ChildProcess.kill(process, "SIGKILL")
-          } catch {
-          | _ => ()
-          }
-        }
+        kill(process)
 
         // Resolve only after process exit/close is confirmed, then stabilize at Destroyed.
         promiseOnExit
@@ -182,6 +189,27 @@ module Module: Module = {
           resolve()
         })
         ->ignore
+      })
+      self.status = Destroying(promise)
+      promise
+    | Destroying(promise) => promise
+    | Destroyed => Promise.resolve()
+    }
+
+  let destroyGracefully = (self, ~gracePeriod=1000) =>
+    switch self.status {
+    | Created({process, promiseOnExit}) =>
+      // a process that has closed its stdin makes the writes fail with EPIPE, which
+      // would be an uncaught exception without a listener
+      process
+      ->NodeJs.ChildProcess.stdin
+      ->Option.forEach(stream => stream->NodeJs.Stream.onError(_ => ())->ignore)
+
+      let timer = Js.Global.setTimeout(() => kill(process), gracePeriod)
+      let promise = promiseOnExit->Promise.thenResolve(_ => {
+        Js.Global.clearTimeout(timer)
+        self.chan->Chan.destroy
+        self.status = Destroyed
       })
       self.status = Destroying(promise)
       promise

@@ -862,7 +862,7 @@ let makeAbortableConnection: (array<string>, ~awaitingPrompt: bool) => Connectio
         TAG: "Created",
         _0: {
           process: {
-            stdin: { write: buffer => { writes.push(buffer.toString()); return true } },
+            stdin: { on: () => {}, write: buffer => { writes.push(buffer.toString()); return true } },
             kill: () => true,
           },
           promiseOnExit: Promise.resolve({ TAG: "OnExit", _0: 0 }),
@@ -914,6 +914,8 @@ let runAbortScenario = async (~awaitingPrompt) => {
   let c = Registry__Connection.execute("C", task("C"))
   openGate()
   let results = await Promise.all([a1, b, a2, c])
+  // without what the shutdown writes
+  let writesBeforeShutdown = writes->Array.copy
   await Registry__Connection.shutdown()
 
   (
@@ -925,7 +927,7 @@ let runAbortScenario = async (~awaitingPrompt) => {
       })
     ),
     ran,
-    writes,
+    writesBeforeShutdown,
   )
 }
 
