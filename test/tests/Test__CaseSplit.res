@@ -63,6 +63,42 @@ describe("agda-mode.case", () => {
   Async.beforeEach(async () => fileContent := (await File.read(Path.asset("CaseSplit.agda"))))
   Async.afterEach(async () => await File.write(Path.asset("CaseSplit.agda"), fileContent.contents))
 
+  Async.it("should leave the panel alone when the file is closed during the split", async () => {
+    // another file keeps the connection open
+    let _ = await AgdaMode.makeAndLoad("Lib.agda")
+    let ctx = await AgdaMode.makeAndLoad("CaseSplit.agda")
+    let header = () => ctx.state.panelCache.display->Option.map(((header, _)) => header)
+    let headerBefore = header()
+
+    let editor = await File.open_(ctx.filepath)
+    let cursor = VSCode.Position.make(8, 11)
+    let inserted = await Editor.Text.insert(ctx.state.document, cursor, "x")
+    Assert.deepStrictEqual(inserted, true)
+    Editor.Cursor.set(editor, cursor)
+    ctx.state.middlewares
+    ->Array.push(handler => async response => {
+      switch response {
+      | Response.MakeCase(_) =>
+        let _ = await executeCommand("agda-mode.quit")
+      | _ => ()
+      }
+      await handler(response)
+    })
+    ->ignore
+    let handled = Log.on(ctx.channels.log, log =>
+      switch log {
+      | ResponseHandled(MakeCase(_)) => true
+      | _ => false
+      }
+    )
+    executeCommand("agda-mode.case")->ignore
+    await handled
+    let headerAfter = header()
+    await AgdaMode.resetLiveConnection()
+
+    Assert.deepStrictEqual(headerAfter, headerBefore)
+  })
+
   Async.it("should handle both MakeCase::ExtendedLambda and MakeCase::Function", async () => {
     let ctx = await AgdaMode.makeAndLoad("CaseSplit.agda")
     // 6 goals before case splitting
