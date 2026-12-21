@@ -22,7 +22,11 @@ type installedLibrariesDesc = {
   paths: array<string>,
 }
 
-type librarySetup = Managed(installedLibrariesDesc) | StdlibFallback
+type configuredLibraryEntry = {
+  paths: array<string>,
+}
+
+type librarySetup = Managed(array<string>) | StdlibFallback
 
 // Setup result type
 type t = {
@@ -74,16 +78,19 @@ let downloadStdlib = async () => {
 }
 
 let libsDescToLines = (desc: installedLibrariesDesc) =>
-  desc.paths->Array.map(path => desc.base ++ "/" ++ path ++ "\n")->Array.join("")
+  desc.paths->Array.map(path => desc.base ++ "/" ++ path)
 
-let managedLibrariesAreEmpty = (desc: installedLibrariesDesc) => desc.paths->Array.length == 0
+let configEntriesToLines = (entries: array<configuredLibraryEntry>): array<string> =>
+  entries->Array.flatMap(ent => ent.paths)
 
-let resolveLibrarySetup = async listInstalledLibraries => {
-  switch listInstalledLibraries {
-  | Some(fn) =>
-    let desc = await fn()
-    managedLibrariesAreEmpty(desc) ? StdlibFallback : Managed(desc)
-  | None => StdlibFallback
+let resolveLibrarySetup = async (listInstalledLibraries, listConfiguredLibraries) => {
+  let installed = await listInstalledLibraries->Option.mapOr(Promise.resolve([]), async fn => libsDescToLines(await fn()))
+  let configured = await listConfiguredLibraries->Option.mapOr(Promise.resolve([]), async fn => configEntriesToLines(await fn()))
+  let combined = installed->Array.concat(configured)
+  if combined->Array.length == 0 {
+    StdlibFallback
+  } else {
+    Managed(combined)
   }
 }
 
@@ -94,12 +101,14 @@ let makeWithStdlibDownloader = async (extension, raw: Uint8Array.t, downloadStdl
   let createUriConverters = exports["createUriConverters"]
   let memfsUnzip: (memoryFileSystem, Uint8Array.t) => promise<memoryFileSystem> = exports["memfsUnzip"]
   let listInstalledLibraries: option<unit => promise<installedLibrariesDesc>> = exports["listInstalledLibraries"]
+  let listConfiguredLibraries: option<unit => promise<array<configuredLibraryEntry>>> = exports["listConfiguredLibraries"]
+  let getDefaultLibraryNames: option<unit => Nullable.t<array<string>>> = exports["getDefaultLibraryNames"]
 
   let wasm = wasmAPILoader->load
   let mod = await WebAssembly.compile(raw)
   let factory = createFactory(agdaLanguageServerFactory, wasm, mod)
 
-  let librarySetup = await resolveLibrarySetup(listInstalledLibraries)
+  let librarySetup = await resolveLibrarySetup(listInstalledLibraries, listConfiguredLibraries)
 
   let (memfsAgdaDataDir, stdlibSetupResult) = switch librarySetup {
   | Managed(_) =>
@@ -128,11 +137,20 @@ let makeWithStdlibDownloader = async (extension, raw: Uint8Array.t, downloadStdl
   }
 
   let libsContent: string = switch librarySetup {
-  | Managed(desc) => libsDescToLines(desc)
+  | Managed(desc) => desc->Array.map(p => p ++ "\n")->Array.join("")
   // For older ALS WASM loaders, or newer loaders without installed libraries,
   // provide the stdlib-2.3 entry from `downloadStdlib`.
   | StdlibFallback => "/opt/agda/agda-stdlib-2.3/standard-library.agda-lib\n"
   }
+
+  let maybeDefaultsContent = switch (getDefaultLibraryNames, librarySetup) {
+  | (Some(fn), _)              => fn()->Nullable.mapOr(Some([]), x => Some(x))
+  // FIXME: have no installed library but not having defaults set, is this expected?
+  | (None,     Managed(_))     => None
+  | (None,     StdlibFallback) => None
+  }
+  let defaultsContent = maybeDefaultsContent
+    ->Option.mapOr("standard-library\n", ps => ps->Array.map(p => p ++ "\n")->Array.join(""))
 
   // Setup libraries file in memfsHome pointing to stdlib
   let presetupCallback = async ({memfsTempDir: _, memfsHome}) => {
@@ -149,10 +167,7 @@ let makeWithStdlibDownloader = async (extension, raw: Uint8Array.t, downloadStdl
         createDirectory(memfsHome, ".config/agda")
 
         doCreateFile(".config/agda/libraries", libsContent)
-        switch librarySetup {
-        | StdlibFallback => doCreateFile(".config/agda/defaults", "standard-library")
-        | Managed(_) => ()
-        }
+        doCreateFile(".config/agda/defaults", defaultsContent)
         Ok()
       } catch {
       | Exn.Error(err) => Error(("Error extract unzipped content to memfs.", err))
