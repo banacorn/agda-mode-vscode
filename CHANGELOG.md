@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## v0.12.4 - 2026-12-22
+
+### Added
+- #481: Abort a running command with `C-c C-x C-a`, without restarting Agda
+- #474: Run Auto on every goal with `C-c C-a` outside a goal, as in Emacs; the panel says how many goals it solved
+- #9, #475: Refine into a pattern-matching lambda with `C-u C-c C-r`, reported by [@rjmk](https://github.com/rjmk)
+- #478: Give without rechecking termination with `C-u C-c C-SPC`
+- #479: Commands to show or hide implicit arguments (`C-u C-c C-x C-h`, `C-u 0 C-c C-x C-h`) and irrelevant arguments (`C-u C-c C-x C-i`, `C-u 0 C-c C-x C-i`); the panel header names the arguments Agda shows
+- #472: Highlight type errors in the editor
+- #480: Highlight an opened import from Agda's cache, without loading it
+
+### Fixed
+- #477: Send the whole expression to Agda when Give takes it from the prompt, and the whole solution when Solve Constraints fills a goal
+- #471: Keep the highlighting of an error in an imported file off the loaded file, on Agda 2.9
+- #482: Keep the other open files working when Restart or Switch closes Agda during a load; Agda now gets a chance to exit before it is killed
+
 ## v0.12.3 - 2026-12-15
 
 ### Added
