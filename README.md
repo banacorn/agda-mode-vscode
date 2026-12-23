@@ -2,7 +2,7 @@
 
 ## Installation
 
-If you have [Agda](https://agda.readthedocs.io/en/latest/getting-started/installation.html) properly installed (to check this in your terminal, type `agda` and see if it's on your machine). Open an Agda file and you should be able to load it by typing <kbd>C-c</kbd> <kbd>C-l</kbd>.
+If you have [Agda](https://agda.readthedocs.io/en/latest/getting-started/installation.html) properly installed (to check this in your terminal, type `agda` and see if it's on your machine), open an Agda file and you should be able to load it by typing <kbd>C-c</kbd> <kbd>C-l</kbd>.
 
 agda-mode needs Agda 2.7.0 or later. For Agda Language Server, this is the version of Agda it is built with.
 
@@ -12,7 +12,7 @@ On Linux, the native Agda Language Server is only offered on Ubuntu 24.04 or lat
 
 The WASM build runs in the [ALS WASM Loader](https://marketplace.visualstudio.com/items?itemName=qbane.als-wasm-loader) extension. If it is not installed, agda-mode offers to install it before downloading the WASM build.
 
-You can install multiple versions of Agda or ALS by adding more paths to `agdaMode.connection.paths` in the settings, and switch between them with <kbd>C-c</kbd> <kbd>C-r</kbd>.
+You can install multiple versions of Agda or ALS by adding more paths to `agdaMode.connection.paths` in the settings, and switch between them with <kbd>C-c</kbd> <kbd>C-x</kbd> <kbd>C-s</kbd>.
 
 ### Extension Activation
 
@@ -75,7 +75,7 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 | elaborate and give 🎚                    |  <kbd>C-c</kbd> <kbd>C-m</kbd>  |
 | auto 🎚                                  |  <kbd>C-c</kbd> <kbd>C-a</kbd>  |
 | case split                              |  <kbd>C-c</kbd> <kbd>C-c</kbd>  |
-| compute helper function type and copy 🎚 |  <kbd>C-y</kbd> <kbd>C-h</kbd>  |
+| compute helper function type and copy 🎚 |  <kbd>C-c</kbd> <kbd>C-h</kbd>  |
 | goal type 🎚                             |  <kbd>C-c</kbd> <kbd>C-t</kbd>  |
 | context (environment) 🎚                 |  <kbd>C-c</kbd> <kbd>C-e</kbd>  |
 | infer type 🎚                            |  <kbd>C-c</kbd> <kbd>C-d</kbd>  |
@@ -92,7 +92,6 @@ Commands working with terms or types (marked with the 🎚 emoji below) can be p
 
 | Command                          |            Keymap             |
 | :------------------------------- | :---------------------------: |
-| abort a command                  | <kbd>C-x</kbd> <kbd>C-a</kbd> |
 | remove goals and highlighting    | <kbd>C-x</kbd> <kbd>C-d</kbd> |
 | comment/uncomment rest of buffer |                               |
 
@@ -106,7 +105,7 @@ Unicode input also works in the input prompt, though it's a bit less powerful.
 If you are having trouble typing the backslash "\\", go to "Preferences: Open Keyboard Shortcuts" and configure the keybinding of "Agda: Activate input method" (`agda-mode.input-symbol[Activate]`).
 By default, this command is bound to VS Code's layout-independent `[Backslash]` scan code.
 
-Cancel `agdaMode.inputMethod.enable` in the settings to disable the input method.
+Cancel `agdaMode.inputMethod.enabled` in the settings to disable the input method.
 
 ## Highlighting
 
