@@ -16,7 +16,7 @@ You can install multiple versions of Agda or ALS by adding more paths to `agdaMo
 
 ### Extension Activation
 
-To activate the extension, open an Agda file, and trigger either of these 2 commands:
+To start agda-mode on a file, open it and trigger either of these 2 commands:
 
 | Command                       |            Keymap             |
 | :---------------------------- | :---------------------------: |
@@ -24,7 +24,7 @@ To activate the extension, open an Agda file, and trigger either of these 2 comm
 | activate unicode input method |         <kbd>\\</kbd>         |
 
 See the next section for the exhaustive list of other commands.
-You will get `command ... not found` if you try to trigger other commands without activating the extension first.
+Most other commands do nothing on a file until you have done this.
 
 ## Commands
 
