@@ -33,6 +33,8 @@ You will get `command ... not found` if you try to trigger other commands withou
 them into "hold <kbd>Ctrl</kbd> while pressing <kbd>c</kbd> and then <kbd>l</kbd>"
 
 Commands working with terms or types (marked with the 🎚 emoji below) can be prefixed with <kbd>C-u</kbd> to compute without further normalisation, with <kbd>C-u</kbd> <kbd>C-u</kbd> to compute normal forms, and <kbd>C-u</kbd> <kbd>C-u</kbd> <kbd>C-u</kbd> to compute weak-head normal forms like in Emacs.
+For solve constraints, show all goals, auto and compute helper function type, a single <kbd>C-u</kbd> simplifies instead.
+For compute normal form, <kbd>C-u</kbd> ignores `abstract`, <kbd>C-u</kbd> <kbd>C-u</kbd> uses the `Show` instance, and <kbd>C-u</kbd> <kbd>C-u</kbd> <kbd>C-u</kbd> computes the weak-head normal form.
 
 ### Global commands
 
