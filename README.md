@@ -206,7 +206,7 @@ You're probably a victim of the [*Vim* extension](https://marketplace.visualstud
 
 ### "Give" command not working on macOS
 
-*Give* (<kbd>C-c</kbd> <kbd>C-SPC</kbd>) would trigger "Spotlight" (<kbd>C-SPC</kbd>) on Mac.
+*Give* (<kbd>C-c</kbd> <kbd>C-SPC</kbd>) clashes with <kbd>C-SPC</kbd>, the default macOS shortcut for switching input sources.
 Please consider using *Refine* (<kbd>C-c</kbd> <kbd>C-r</kbd>) instead.
 
 ## Contributing
