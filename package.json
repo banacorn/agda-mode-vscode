@@ -1356,7 +1356,7 @@
 			{
 				"command": "agda-mode.infer-type[Instantiated]",
 				"key": "ctrl+u ctrl+c ctrl+d",
-				"mac": "ctrl+u ctrl+u ctrl+c ctrl+d",
+				"mac": "ctrl+u ctrl+c ctrl+d",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !terminalFocus"
 			},
 			{

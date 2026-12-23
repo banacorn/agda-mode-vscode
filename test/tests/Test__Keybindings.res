@@ -141,6 +141,29 @@ describe("Keybindings", () => {
     )
   })
 
+  // Emacs runs `Cmd_infer` with Simplified, Instantiated, Normalised and HeadNormal
+  Async.it("should bind the infer-type chords on macOS as Emacs does", async () => {
+    let keybindings = await readKeybindings()
+
+    let chords = keybindings->Array.filterMap(keybinding =>
+      switch (keybinding->getString("mac"), keybinding->getString("command")) {
+      | (Some(chord), Some(command)) if command->String.startsWith("agda-mode.infer-type[") =>
+        Some((chord, command))
+      | _ => None
+      }
+    )
+
+    Assert.deepStrictEqual(
+      chords,
+      [
+        ("ctrl+c ctrl+d", "agda-mode.infer-type[Simplified]"),
+        ("ctrl+u ctrl+c ctrl+d", "agda-mode.infer-type[Instantiated]"),
+        ("ctrl+u ctrl+u ctrl+c ctrl+d", "agda-mode.infer-type[Normalised]"),
+        ("ctrl+u ctrl+u ctrl+u ctrl+c ctrl+d", "agda-mode.infer-type[HeadNormal]"),
+      ],
+    )
+  })
+
   describe("Refine", () => {
     This.timeout(OS.onUnix ? 4000 : 20000)
     let filename = "RefinePatternLambda.agda"
