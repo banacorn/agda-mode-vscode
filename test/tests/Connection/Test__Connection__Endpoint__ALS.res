@@ -182,6 +182,70 @@ describe("Messages from ALS v12 and older", () => {
   })
 })
 
+describe("Messages with annotations from ALS", () => {
+  let annotation: Token.t<Token.agdaOffset> = {
+    start: 0,
+    end: 1,
+    aspects: [],
+    isTokenBased: false,
+    note: None,
+    source: None,
+    url: None,
+  }
+
+  // a warning whose name links to its documentation
+  let warningJSON = `["-W[no]UnreachableClauses",[[6,24,[],null,"https://agda.readthedocs.io/"]]]`
+  let warning: Message.t = {
+    text: "-W[no]UnreachableClauses",
+    annotations: [{...annotation, start: 6, end: 24, url: Some("https://agda.readthedocs.io/")}],
+  }
+
+  // an error with a name that links to its definition; agda-mode does not know the second aspect
+  let errorJSON = `["N is wrong",[[0,1,["datatype","fromthefuture"],["/a/Q.agda",22],null]]]`
+  let error: Message.t = {
+    text: "N is wrong",
+    annotations: [
+      {...annotation, aspects: [Datatype], source: Some((Parser.Filepath.make("/a/Q.agda"), 22))},
+    ],
+  }
+
+  Async.it("should decode DisplayInfoError", async () => {
+    await check(
+      displayInfo("DisplayInfoError", errorJSON),
+      ~handled=[Response.DisplayInfo(Error(error.text), error.annotations)],
+    )
+  })
+
+  Async.it("should decode DisplayInfoAllGoalsWarnings", async () => {
+    await check(
+      displayInfo(
+        "DisplayInfoAllGoalsWarnings",
+        `["*All Goals*",[${goalJSON}],[],[${warningJSON}],[${errorJSON}]]`,
+      ),
+      ~handled=[
+        Response.DisplayInfo(
+          AllGoalsWarningsALS("*All Goals*", [goal], [], [warning], [error]),
+          [],
+        ),
+      ],
+    )
+  })
+
+  Async.it("should decode DisplayInfoCompilationOk", async () => {
+    await check(
+      displayInfo("DisplayInfoCompilationOk", `[[${warningJSON}],[${errorJSON}]]`),
+      ~handled=[Response.DisplayInfo(CompilationOkALS([warning], [error]), [])],
+    )
+  })
+
+  Async.it("should decode ResponseRunningInfo", async () => {
+    await check(
+      `{"tag":"ResponseRunningInfo","contents":[1,["N",[[0,1,["datatype"],["/a/Q.agda",22],null]]]]}`,
+      ~handled=[Response.RunningInfo(1, "N", error.annotations)],
+    )
+  })
+})
+
 // A fake `LanguageClient` that records the contents of every command sent, and replies to
 // the nth command with the nth of `replies`. It gives no response by itself: the test
 // passes them to `respond`.
