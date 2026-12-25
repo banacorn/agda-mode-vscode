@@ -28,10 +28,16 @@ module DisplayInfo = {
   type t =
     | Generic(string, array<Item.t>)
     | CompilationOk(string)
-    | CompilationOkALS(array<string>, array<string>)
+    | CompilationOkALS(array<Message.t>, array<Message.t>)
     | Constraints(option<string>)
     | AllGoalsWarnings(string, string)
-    | AllGoalsWarningsALS(string, array<Item.t>, array<Item.t>, array<string>, array<string>)
+    | AllGoalsWarningsALS(
+        string,
+        array<Item.t>,
+        array<Item.t>,
+        array<Message.t>,
+        array<Message.t>,
+      )
     | Time(string)
     | Error(string)
     | Intro(string)

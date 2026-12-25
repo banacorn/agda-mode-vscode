@@ -32,8 +32,12 @@ module DisplayInfo = {
       )
     | CompilationOkALS(warnings, errors) =>
       let message = [Item.plainText("The module was successfully compiled.")]
-      let errors = errors->Array.map(raw => Item.error(RichText.string(raw), Some(raw)))
-      let warnings = warnings->Array.map(raw => Item.warning(RichText.string(raw), Some(raw)))
+      let errors = errors->Array.map(({Message.text: text}) =>
+        Item.error(RichText.string(text), Some(text))
+      )
+      let warnings = warnings->Array.map(({Message.text: text}) =>
+        Item.warning(RichText.string(text), Some(text))
+      )
       await State__View.Panel.display(
         state,
         Success("Compilation result"),
@@ -67,8 +71,12 @@ module DisplayInfo = {
         render(body, body => Emacs__Parser2.parseAllGoalsWarnings(header, body)->Emacs__Parser2.render)
       await State__View.Panel.display(state, Plain(header), items)
     | AllGoalsWarningsALS(header, goals, metas, warnings, errors) =>
-      let errors = errors->Array.map(raw => Item.error(RichText.string(raw), Some(raw)))
-      let warnings = warnings->Array.map(raw => Item.warning(RichText.string(raw), Some(raw)))
+      let errors = errors->Array.map(({Message.text: text}) =>
+        Item.error(RichText.string(text), Some(text))
+      )
+      let warnings = warnings->Array.map(({Message.text: text}) =>
+        Item.warning(RichText.string(text), Some(text))
+      )
       await State__View.Panel.display(
         state,
         Plain(header),

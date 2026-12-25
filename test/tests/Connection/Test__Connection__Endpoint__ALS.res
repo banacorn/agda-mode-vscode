@@ -107,6 +107,81 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
   })
 })
 
+// a goal as ALS sends it, and the item it decodes to
+let goalJSON = `{"tag":"Unlabeled","contents":[[{"tag":"Text","contents":["?0 : N",[]]}],"?0 : N",null]}`
+let goal = Item.Unlabeled(
+  RichText.RichText([RichText.Inline.Text("?0 : N", [])]),
+  Some("?0 : N"),
+  None,
+)
+
+// sends one response, and compares what reached the handler and what was dropped
+let check = async (response, ~handled, ~dropped=[]) => {
+  let actual = await run(
+    `{"tag":"CmdRes","contents":null}`,
+    [response, `{"tag":"ResponseEnd"}`],
+  )
+  Assert.deepStrictEqual(
+    actual,
+    (
+      Ok(),
+      Array.concat(handled, [Response.CompleteHighlightingAndMakePromptReappear]),
+      dropped->Array.map(JSON.parseExn(_)),
+    ),
+  )
+}
+
+let displayInfo = (tag, contents) =>
+  `{"tag":"ResponseDisplayInfo","contents":{"tag":"${tag}","contents":${contents}}}`
+
+describe("Messages from ALS v12 and older", () => {
+  let plain = (text): Message.t => {text, annotations: []}
+
+  Async.it("should decode DisplayInfoError", async () => {
+    await check(
+      displayInfo("DisplayInfoError", `"an error"`),
+      ~handled=[Response.DisplayInfo(Error("an error"), [])],
+    )
+  })
+
+  Async.it("should decode DisplayInfoAllGoalsWarnings", async () => {
+    await check(
+      displayInfo(
+        "DisplayInfoAllGoalsWarnings",
+        `["*All Goals*",[${goalJSON}],[],["warning 1","warning 2"],["an error"]]`,
+      ),
+      ~handled=[
+        Response.DisplayInfo(
+          AllGoalsWarningsALS(
+            "*All Goals*",
+            [goal],
+            [],
+            [plain("warning 1"), plain("warning 2")],
+            [plain("an error")],
+          ),
+          [],
+        ),
+      ],
+    )
+  })
+
+  Async.it("should decode DisplayInfoCompilationOk", async () => {
+    await check(
+      displayInfo("DisplayInfoCompilationOk", `[["a warning"],["an error"]]`),
+      ~handled=[
+        Response.DisplayInfo(CompilationOkALS([plain("a warning")], [plain("an error")]), []),
+      ],
+    )
+  })
+
+  Async.it("should decode ResponseRunningInfo", async () => {
+    await check(
+      `{"tag":"ResponseRunningInfo","contents":[1,"Checking A"]}`,
+      ~handled=[Response.RunningInfo(1, "Checking A", [])],
+    )
+  })
+})
+
 // A fake `LanguageClient` that records the contents of every command sent, and replies to
 // the nth command with the nth of `replies`. It gives no response by itself: the test
 // passes them to `respond`.
