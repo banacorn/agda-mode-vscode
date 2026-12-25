@@ -51,12 +51,18 @@ module ALSResponse = {
   module DisplayInfo = {
     type t =
       | Generic(string, array<Item.t>)
-      | CompilationOk(array<string>, array<string>)
-      | AllGoalsWarnings(string, array<Item.t>, array<Item.t>, array<string>, array<string>)
+      | CompilationOk(array<Message.t>, array<Message.t>)
+      | AllGoalsWarnings(
+          string,
+          array<Item.t>,
+          array<Item.t>,
+          array<Message.t>,
+          array<Message.t>,
+        )
       | CurrentGoal(Item.t)
       | InferredType(Item.t)
       | Auto(string)
-      | Error'(string)
+      | Error'(Message.t)
       | Time(string)
       | NormalForm(string)
       | Unknown(string) // a tag this version does not know, skipped
@@ -75,8 +81,8 @@ module ALSResponse = {
               string,
               array(Item.decode),
               array(Item.decode),
-              array(string),
-              array(string),
+              array(Message.decode),
+              array(Message.decode),
             )->map(((header, goals, metas, warnings, errors)) => AllGoalsWarnings(
               header,
               goals,
@@ -89,13 +95,13 @@ module ALSResponse = {
         | "DisplayInfoInferredType" => Payload(Item.decode->map(body => InferredType(body)))
         | "DisplayInfoCompilationOk" =>
           Payload(
-            pair(array(string), array(string))->map(((warnings, errors)) => CompilationOk(
+            pair(array(Message.decode), array(Message.decode))->map(((warnings, errors)) => CompilationOk(
               warnings,
               errors,
             )),
           )
         | "DisplayInfoAuto" => Payload(string->map(body => Auto(body)))
-        | "DisplayInfoError" => Payload(string->map(body => Error'(body)))
+        | "DisplayInfoError" => Payload(Message.decode->map(message => Error'(message)))
         | "DisplayInfoTime" => Payload(string->map(body => Time(body)))
         | "DisplayInfoNormalForm" => Payload(string->map(body => NormalForm(body)))
         | tag => TagOnly(Unknown(tag))
@@ -157,7 +163,8 @@ module ALSResponse = {
             | CompilationOk(warnings, errors) =>
               ResponseNonLast(Response.DisplayInfo(CompilationOkALS(warnings, errors), []))
             | Auto(body) => ResponseNonLast(Response.DisplayInfo(Auto(body), []))
-            | Error'(body) => ResponseNonLast(Response.DisplayInfo(Error(body), []))
+            | Error'({text, annotations}) =>
+              ResponseNonLast(Response.DisplayInfo(Error(text), annotations))
             | Time(body) => ResponseNonLast(Response.DisplayInfo(Time(body), []))
             | NormalForm(body) => ResponseNonLast(Response.DisplayInfo(NormalForm(body), []))
             | Unknown(tag) => ResponseIgnored(tag)
@@ -178,8 +185,8 @@ module ALSResponse = {
         )
       | "ResponseRunningInfo" =>
         Payload(
-          pair(int, string)->map(((verbosity, info)) => ResponseNonLast(
-            Response.RunningInfo(verbosity, info, []),
+          pair(int, Message.decode)->map(((verbosity, {text, annotations})) => ResponseNonLast(
+            Response.RunningInfo(verbosity, text, annotations),
           )),
         )
       | "ResponseClearHighlightingTokenBased" =>
