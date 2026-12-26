@@ -46,6 +46,7 @@ let run = async (reply, responses) => {
     agdaVersion: "2.8.0",
     alsVersion: Some("6"),
     method: Connection__Transport.ViaPipe("mock-als-path", []),
+    awaitingEnd: false,
   }
   let handled = []
   let dropped = []
@@ -101,6 +102,69 @@ describe("Connection__Endpoint__ALS.sendRequest", () => {
         Ok(),
         [Response.RunningInfo(1, "x", []), Response.CompleteHighlightingAndMakePromptReappear],
         [JSON.parseExn(`{"tag":"ResponseStatus","contents":"malformed"}`)],
+      ),
+    )
+  })
+})
+
+// A fake `LanguageClient` that records the contents of every command sent, and replies to
+// the nth command with the nth of `replies`. It gives no response by itself: the test
+// passes them to `respond`.
+let makeRecordingLanguageClient: (
+  array<JSON.t>,
+  array<string>,
+) => (Binding.LanguageClient.t, JSON.t => unit) = %raw(`function (replies, sent) {
+  let callback = undefined
+  const client = {
+    start: function () { return Promise.resolve() },
+    onRequest: function (_id, cb) {
+      callback = cb
+      return { dispose: function () { callback = undefined } }
+    },
+    sendRequest: function (_id, data) {
+      sent.push(data.contents)
+      return Promise.resolve(replies[sent.length - 1])
+    },
+  }
+  return [client, response => { callback(response) }]
+}`)
+
+describe("Connection__Endpoint__ALS.abort", () => {
+  Async.it("should send the abort only while a request awaits its ResponseEnd", async () => {
+    module ALS = Connection__Endpoint__ALS
+    let accepted = JSON.parseExn(`{"tag":"CmdRes","contents":null}`)
+    let refused = JSON.parseExn(
+      `{"tag":"CmdRes","contents":{"tag":"CmdErrCannotParseCommand","contents":"x"}}`,
+    )
+    let sent = []
+    // the replies to R1, to the abort during it, and to R2
+    let (client, respond) = makeRecordingLanguageClient([accepted, accepted, refused], sent)
+    let conn: ALS.t = {
+      client: makeFakeLSPConnection(client),
+      agdaVersion: "2.8.0",
+      alsVersion: Some("12"),
+      method: Connection__Transport.ViaPipe("mock-als-path", []),
+      awaitingEnd: false,
+    }
+    let send = request => ALS.sendRequest(conn, request, async _ => (), _ => ())
+
+    let before = ALS.abort(conn, "A")
+    let first = send("R1")
+    let during = ALS.abort(conn, "B")
+    respond(JSON.parseExn(`{"tag":"ResponseEnd"}`))
+    // before the request has settled
+    let afterEnd = ALS.abort(conn, "C")
+    let firstResult = await first
+    let secondResult = await send("R2")
+    let afterFailure = ALS.abort(conn, "D")
+
+    Assert.deepStrictEqual(
+      ([before, during, afterEnd, afterFailure], firstResult, secondResult, sent),
+      (
+        [false, true, false, false],
+        Ok(),
+        Error(Connection__Error.CommWithALS.SendCommand(CannotParseCommand("x"))),
+        ["R1", "B", "R2"],
       ),
     )
   })
