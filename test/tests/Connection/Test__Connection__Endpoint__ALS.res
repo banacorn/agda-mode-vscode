@@ -246,6 +246,79 @@ describe("Messages with annotations from ALS", () => {
   })
 })
 
+describe("An item that fails to decode", () => {
+  let plain = (text): Message.t => {text, annotations: []}
+  let placeholder = "This item could not be read from the Agda Language Server."
+  let malformed = `{"tag":"FromTheFuture","contents":1}`
+
+  Async.it("should not drop the goals and the other warnings", async () => {
+    await check(
+      displayInfo(
+        "DisplayInfoAllGoalsWarnings",
+        `["*All Goals*",[${goalJSON}],[],["warning 1",${malformed},"warning 3"],["an error"]]`,
+      ),
+      ~handled=[
+        Response.DisplayInfo(
+          AllGoalsWarningsALS(
+            "*All Goals*",
+            [goal],
+            [],
+            [plain("warning 1"), plain(placeholder), plain("warning 3")],
+            [plain("an error")],
+          ),
+          [],
+        ),
+      ],
+      ~dropped=[malformed],
+    )
+  })
+
+  Async.it("should not drop the other goals", async () => {
+    await check(
+      displayInfo(
+        "DisplayInfoAllGoalsWarnings",
+        `["*All Goals*",[${malformed},${goalJSON}],[],["a warning"],[]]`,
+      ),
+      ~handled=[
+        Response.DisplayInfo(
+          AllGoalsWarningsALS(
+            "*All Goals*",
+            [Item.plainText(placeholder), goal],
+            [],
+            [plain("a warning")],
+            [],
+          ),
+          [],
+        ),
+      ],
+      ~dropped=[malformed],
+    )
+  })
+
+  Async.it("should not drop the rest of DisplayInfoGeneric", async () => {
+    await check(
+      displayInfo("DisplayInfoGeneric", `["Context",[${goalJSON},${malformed}]]`),
+      ~handled=[
+        Response.DisplayInfo(Generic("Context", [goal, Item.plainText(placeholder)]), []),
+      ],
+      ~dropped=[malformed],
+    )
+  })
+
+  Async.it("should not drop the rest of DisplayInfoCompilationOk", async () => {
+    await check(
+      displayInfo("DisplayInfoCompilationOk", `[["a warning"],[${malformed},"error 2"]]`),
+      ~handled=[
+        Response.DisplayInfo(
+          CompilationOkALS([plain("a warning")], [plain(placeholder), plain("error 2")]),
+          [],
+        ),
+      ],
+      ~dropped=[malformed],
+    )
+  })
+})
+
 // A fake `LanguageClient` that records the contents of every command sent, and replies to
 // the nth command with the nth of `replies`. It gives no response by itself: the test
 // passes them to `respond`.
