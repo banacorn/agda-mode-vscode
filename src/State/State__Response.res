@@ -21,6 +21,12 @@ module DisplayInfo = {
     // parses Agda's text `raw` with `parser`, keeping literals from becoming links, then tags it
     let render = (raw, parser) =>
       Highlighting__PanelLiteral.parse(raw, annotations, parser)->tag(raw)
+    // the item of an error or a warning from ALS, tagged with its own annotations
+    let itemOf = ({Message.text: text, annotations}, make) =>
+      make(
+        Highlighting__PanelAnnotation.applyToRichText(RichText.string(text), text, annotations),
+        Some(text),
+      )
     switch x {
     | Response.DisplayInfo.Generic(header, body) =>
       await State__View.Panel.display(state, Plain(header), body)
@@ -32,12 +38,8 @@ module DisplayInfo = {
       )
     | CompilationOkALS(warnings, errors) =>
       let message = [Item.plainText("The module was successfully compiled.")]
-      let errors = errors->Array.map(({Message.text: text}) =>
-        Item.error(RichText.string(text), Some(text))
-      )
-      let warnings = warnings->Array.map(({Message.text: text}) =>
-        Item.warning(RichText.string(text), Some(text))
-      )
+      let errors = errors->Array.map(itemOf(_, Item.error))
+      let warnings = warnings->Array.map(itemOf(_, Item.warning))
       await State__View.Panel.display(
         state,
         Success("Compilation result"),
@@ -71,12 +73,8 @@ module DisplayInfo = {
         render(body, body => Emacs__Parser2.parseAllGoalsWarnings(header, body)->Emacs__Parser2.render)
       await State__View.Panel.display(state, Plain(header), items)
     | AllGoalsWarningsALS(header, goals, metas, warnings, errors) =>
-      let errors = errors->Array.map(({Message.text: text}) =>
-        Item.error(RichText.string(text), Some(text))
-      )
-      let warnings = warnings->Array.map(({Message.text: text}) =>
-        Item.warning(RichText.string(text), Some(text))
-      )
+      let errors = errors->Array.map(itemOf(_, Item.error))
+      let warnings = warnings->Array.map(itemOf(_, Item.warning))
       await State__View.Panel.display(
         state,
         Plain(header),

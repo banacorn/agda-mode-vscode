@@ -401,6 +401,19 @@ let apply = (
     items->Array.map(item => aligner->Aligner.item(item))
   }
 
+// a text without the label its item will have. `apply` expects a labeled item's
+// label to be missing from its text, and would skip a leading "Warning:" in `raw`
+let applyToRichText = (
+  body: RichText.t,
+  raw: string,
+  annotations: array<Token.t<Token.agdaOffset>>,
+): RichText.t =>
+  if annotations == [] {
+    body
+  } else {
+    Aligner.make(raw, annotations)->Aligner.richText(body)
+  }
+
 // the items for Agda's text `raw` shown as is, such as running info in the
 // panel and the debug buffer, tagged and linked with its annotations
 let applyToText = (raw: string, annotations: array<Token.t<Token.agdaOffset>>): array<Item.t> =>
