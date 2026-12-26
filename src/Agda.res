@@ -242,6 +242,7 @@ module Indices: Indices = {
 module type OffsetConverter = {
   type t
   let make: string => t
+  let makeForMessage: string => t
   let convert: (t, int) => int
 
   // for testing
@@ -367,6 +368,10 @@ module OffsetConverter: OffsetConverter = {
     }
     Indices.make(result)
   }
+
+  // for offsets into the text of a message from Agda, such as an error.
+  // Agda folds a CRLF into one character when it reads a file, but not in its messages.
+  let makeForMessage = text => Indices.make(computeUTF16SurrogatePairIndices(text))
 
   let convert = (self, offset) => Indices.convert(self, offset)
 }
