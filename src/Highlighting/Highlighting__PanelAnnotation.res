@@ -72,7 +72,7 @@ module Aligner = {
     let length = String.length(raw)
     let classes = Array.fromInitializer(~length, _ => [])
     let targets: array<option<Link.t>> = Array.fromInitializer(~length, _ => None)
-    let converter = Agda.OffsetConverter.make(raw)
+    let converter = Agda.OffsetConverter.makeForMessage(raw)
     annotations->Array.forEach(annotation => {
       let start = Agda.OffsetConverter.convert(converter, annotation.start)
       let end = Agda.OffsetConverter.convert(converter, annotation.end)
