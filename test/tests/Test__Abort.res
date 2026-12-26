@@ -280,7 +280,80 @@ let makeEndpoint: (
   path: "mock",
 })`)
 
+// An ALS endpoint that pushes the contents of every command sent onto `sent` and accepts
+// it, and whose responses are whatever the test passes to the returned function
+let makeALSEndpoint: array<string> => (
+  Connection__Endpoint__ALS.t,
+  JSON.t => unit,
+) = %raw(`sent => {
+  let callback = undefined
+  const client = {
+    start: () => Promise.resolve(),
+    onRequest: (_id, cb) => {
+      callback = cb
+      return { dispose: () => { callback = undefined } }
+    },
+    sendRequest: (_id, data) => {
+      sent.push(data.contents)
+      return Promise.resolve({ tag: "CmdRes", contents: null })
+    },
+  }
+  const endpoint = {
+    client: { client, id: "agda", name: "Agda Language Server" },
+    agdaVersion: "2.8.0",
+    alsVersion: "12",
+    awaitingEnd: false,
+  }
+  return [endpoint, response => { callback(response) }]
+}`)
+
 describe("Abort helpers", () => {
+  Async.it("should abort a running request on ALS, but not on its WASM build", async () => {
+    module ALS = Connection__Endpoint__ALS
+    let sent = []
+    let (endpoint, respond) = makeALSEndpoint(sent)
+    let info: Connection.alsVersionInfo = {
+      agdaVersion: "2.8.0",
+      alsVersion: Some("12"),
+      lspOptions: None,
+    }
+    let als = Connection.ALS(endpoint, "mock", info)
+    // an abort never touches the loader
+    let wasm = Connection.ALSWASM(endpoint, %raw(`{}`), "mock", info)
+    let handled = []
+    let send = request =>
+      ALS.sendRequest(endpoint, request, async response => handled->Array.push(response), _ => ())
+    let end = JSON.parseExn(`{"tag":"ResponseEnd"}`)
+
+    let idle = Connection.abort(als, "/abort.agda")
+    let first = send("R1")
+    let running = Connection.abort(als, "/abort.agda")
+    respond(JSON.parseExn(`{"tag":"ResponseDoneAborting"}`))
+    respond(JSON.parseExn(`{"tag":"ResponseStatus","contents":[false,false,false]}`))
+    respond(end)
+    let firstResult = await first
+    let handledByFirst = handled->Array.copy
+
+    let second = send("R2")
+    let runningOnWASM = Connection.abort(wasm, "/abort.agda")
+    respond(end)
+    let _ = await second
+
+    Assert.deepStrictEqual(
+      ([idle, running, runningOnWASM], firstResult, handledByFirst, sent),
+      (
+        [Connection.Idle, Sent, Unsupported],
+        Ok(),
+        [
+          Response.DoneAborting,
+          Status(false, false, false),
+          CompleteHighlightingAndMakePromptReappear,
+        ],
+        ["R1", "IOTCM \"/abort.agda\" None Indirect Cmd_abort", "R2"],
+      ),
+    )
+  })
+
   Async.it("awaitingPrompt follows the prompt", async () => {
     module Agda = Connection__Endpoint__Agda
     let writes = []

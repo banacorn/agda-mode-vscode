@@ -156,7 +156,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     | Unsupported =>
       await State__View.Panel.display(
         state,
-        Warning("Abort is not supported by the Agda Language Server"),
+        Warning("Abort is not supported by the WASM build of the Agda Language Server"),
         [],
       )
     | Sent | Idle => ()
