@@ -78,6 +78,22 @@ describe("Highlighting__PanelAnnotation.apply", () => {
     )
   })
 
+  it("(d2) should count a CRLF as two characters", () => {
+    // Agda folds a CRLF into one character when it reads a file, not in its messages
+    let raw = "a\r\nN b"
+    let annotations = [annotation(3, 4, Function)]
+    Assert.deepStrictEqual(
+      Highlighting__PanelAnnotation.apply([Item.plainText(raw)], raw, annotations),
+      [
+        Item.Unlabeled(
+          RichText.RichText([text("a\r\n", []), text("N", function), text(" b", [])]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
+
   it("(e) should leave holes untouched", () => {
     // what Agda 2.9.0 sends for `All Goals`
     let raw = "?0 : N"

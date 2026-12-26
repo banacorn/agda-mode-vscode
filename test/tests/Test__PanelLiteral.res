@@ -107,6 +107,24 @@ describe("Highlighting__PanelLiteral.parse with annotations", () => {
       ],
     )
   })
+
+  it("should count a CRLF before a string literal as two characters", () => {
+    let annotations = [annotation(7, 14, String)]
+    Assert.deepStrictEqual(
+      parseAndTag(
+        "x\r\n\r\n\r\n\"a:1.1\"",
+        annotations,
+        Emacs__Parser2.parseAndRenderTextWithLocation,
+      ),
+      [
+        Item.Unlabeled(
+          RichText.RichText([text("x\r\n\r\n\r\n", []), text(`"a:1.1"`, string)]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
 })
 
 describe("Highlighting__PanelLiteral.parse without annotations", () => {
