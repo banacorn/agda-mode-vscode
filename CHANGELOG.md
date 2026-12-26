@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - #481: Abort a running command with `C-c C-x C-a` on the Agda Language Server too, except on its WASM build
+- #488: Color and link the errors, warnings and running info from the Agda Language Server, once it sends Agda's annotations with them
 
 ## v0.12.4 - 2026-12-22
 
