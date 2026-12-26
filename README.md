@@ -108,7 +108,7 @@ These Emacs commands are missing: remove goals and highlighting (<kbd>C-c</kbd> 
 
 [^1]: The prefixes only have an effect on this command with Agda 2.9.0 or later.
 [^2]: Agda still type-checks the expression, but does not recheck the termination of the surrounding function or double-check the elaborated term. Reload the file to run all checks.
-[^3]: Needs Agda itself: the Agda Language Server does not support it.
+[^3]: The WASM build of the Agda Language Server does not support it.
 [^4]: With the Agda Language Server, the type is not copied.
 
 ## Unicode input
