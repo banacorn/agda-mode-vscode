@@ -48,6 +48,28 @@ module CommandRes = {
 }
 
 module ALSResponse = {
+  // called with the error and the JSON of an item that fails to decode
+  type onBadItem = (string, JSON.t) => unit
+
+  // decodes a list one item at a time, with `placeholder` for an item that fails
+  let items = (decoder, placeholder, onBadItem: onBadItem) => {
+    open JsonCombinators.Json.Decode
+    array(
+      custom(json =>
+        switch json->decode(decoder) {
+        | Ok(item) => item
+        | Error(msg) =>
+          onBadItem(msg, json)
+          placeholder
+        }
+      ),
+    )
+  }
+
+  let placeholder = "This item could not be read from the Agda Language Server."
+  let goals = items(Item.decode, Item.plainText(placeholder), ...)
+  let messages = items(Message.decode, {Message.text: placeholder, annotations: []}, ...)
+
   module DisplayInfo = {
     type t =
       | Generic(string, array<Item.t>)
@@ -67,22 +89,22 @@ module ALSResponse = {
       | NormalForm(string)
       | Unknown(string) // a tag this version does not know, skipped
 
-    let decode = {
+    let decode = (onBadItem: onBadItem) => {
       open JsonCombinators.Json.Decode
       Util.Decode.sum(x =>
         switch x {
         | "DisplayInfoGeneric" =>
           Payload(
-            pair(string, array(Item.decode))->map(((header, items)) => Generic(header, items)),
+            pair(string, goals(onBadItem))->map(((header, items)) => Generic(header, items)),
           )
         | "DisplayInfoAllGoalsWarnings" =>
           Payload(
             Util.Decode.tuple5(
               string,
-              array(Item.decode),
-              array(Item.decode),
-              array(Message.decode),
-              array(Message.decode),
+              goals(onBadItem),
+              goals(onBadItem),
+              messages(onBadItem),
+              messages(onBadItem),
             )->map(((header, goals, metas, warnings, errors)) => AllGoalsWarnings(
               header,
               goals,
@@ -95,7 +117,7 @@ module ALSResponse = {
         | "DisplayInfoInferredType" => Payload(Item.decode->map(body => InferredType(body)))
         | "DisplayInfoCompilationOk" =>
           Payload(
-            pair(array(Message.decode), array(Message.decode))->map(((warnings, errors)) => CompilationOk(
+            pair(messages(onBadItem), messages(onBadItem))->map(((warnings, errors)) => CompilationOk(
               warnings,
               errors,
             )),
@@ -126,7 +148,7 @@ module ALSResponse = {
     | ResponseIgnored(tag) => "[Ignored] " ++ tag
     }
 
-  let decode = {
+  let decode = (onBadItem: onBadItem) => {
     open JsonCombinators.Json.Decode
     Util.Decode.sum(x =>
       switch x {
@@ -151,7 +173,7 @@ module ALSResponse = {
         )
       | "ResponseDisplayInfo" =>
         Payload(
-          DisplayInfo.decode->map(info =>
+          DisplayInfo.decode(onBadItem)->map(info =>
             switch info {
             | Generic(header, body) => ResponseNonLast(DisplayInfo(Generic(header, body), []))
             | AllGoalsWarnings(header, goals, metas, warnings, errors) =>
@@ -280,8 +302,8 @@ module Module: Module = {
     | Error(msg) => Error(CannotDecodeCommandRes(msg, json))
     }
 
-  let decodeResponse = (json: JSON.t): result<ALSResponse.t, Error.t> =>
-    switch JsonCombinators.Json.decode(json, ALSResponse.decode) {
+  let decodeResponse = (json: JSON.t, onBadItem): result<ALSResponse.t, Error.t> =>
+    switch JsonCombinators.Json.decode(json, ALSResponse.decode(onBadItem)) {
     | Ok(reaction) => Ok(reaction)
     | Error(msg) => Error(CannotDecodeResponse(msg, json))
     }
@@ -325,9 +347,18 @@ module Module: Module = {
     // waits for `ResponseEnd`
     let (waitForResponseEnd, resolve, _) = Util.Promise_.pending()
 
+    // drop only this item, and keep the rest of its response
+    let onBadItem = (msg, json) => {
+      Js.log2(
+        "[ALS] Dropped an item that failed to decode:",
+        Error.toString(CannotDecodeResponse(msg, json)),
+      )
+      onDrop(json)
+    }
+
     // listens for responses from Agda
     let stopListeningForNotifications = self.client->LSP.onRequest(async json => {
-      switch decodeResponse(json) {
+      switch decodeResponse(json, onBadItem) {
       | Ok(ResponseNonLast(responses)) => scheduler->Scheduler.runNonLast(handler, responses)
       | Ok(ResponseLast(priority, responses)) => scheduler->Scheduler.addLast(priority, responses)
       | Ok(ResponseParseError(e)) =>

@@ -34,7 +34,10 @@ describe("ALS current goal links (#468)", () => {
     let item = Item.Unlabeled(RichText.RichText([link]), Some("Greeting"), None)
     let expected = Response.DisplayInfo(CurrentGoalALS(item), [])
     open Connection__Endpoint__ALS.ALSResponse
-    Assert.deepStrictEqual(JsonCombinators.Json.decode(json, decode), Ok(ResponseNonLast(expected)))
+    Assert.deepStrictEqual(
+      JsonCombinators.Json.decode(json, decode((_, _) => ())),
+      Ok(ResponseNonLast(expected)),
+    )
   }
 
   it("should decode a bare Range target", () => {
