@@ -155,6 +155,7 @@ let makeFakeALSConnection = (fakeClient: Binding.LanguageClient.t): Connection.t
     agdaVersion: "2.6.4",
     alsVersion: Some("4.0.0"),
     method: Connection__Transport.ViaPipe("mock-als-path", []),
+    awaitingEnd: false,
   }
   Connection.ALS(
     alsConnection,
@@ -308,6 +309,7 @@ describe("checkALSAgdaVersion", () => {
     agdaVersion,
     alsVersion: Some("6"),
     method: Connection__Transport.ViaPipe("fake.wasm", []),
+    awaitingEnd: false,
   }
 
   Async.it("should close a WASM ALS whose Agda is older than 2.7.0", async () => {

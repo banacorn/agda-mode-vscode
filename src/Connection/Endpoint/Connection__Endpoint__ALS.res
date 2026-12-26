@@ -232,6 +232,8 @@ module type Module = {
     agdaVersion: version,
     alsVersion: option<version>,
     method: Connection__Transport.t,
+    // a command has been sent and its `ResponseEnd` has not come back yet
+    mutable awaitingEnd: bool,
   }
   // lifecycle
   let make: (
@@ -247,6 +249,9 @@ module type Module = {
     Response.t => promise<unit>,
     JSON.t => unit,
   ) => promise<result<unit, Error.t>>
+  // sends `payload` (an encoded `Cmd_abort`) to ALS, only while a request awaits its
+  // `ResponseEnd`; returns whether it was sent
+  let abort: (t, string) => bool
   // properties
   let getIPCMethod: t => Connection__Transport.t
 }
@@ -257,6 +262,8 @@ module Module: Module = {
     agdaVersion: version,
     alsVersion: option<version>,
     method: Connection__Transport.t,
+    // a command has been sent and its `ResponseEnd` has not come back yet
+    mutable awaitingEnd: bool,
   }
 
   // catches exceptions occurred when decoding JSON values
@@ -290,7 +297,8 @@ module Module: Module = {
       switch await sendRequestPrim(client, SYN) {
       | Error(error) => Error(error)
       | Ok(Result(_)) | Ok(Unknown(_)) => Error(Error.Initialize)
-      | Ok(ACK(agdaVersion, alsVersion)) => Ok({client, agdaVersion, alsVersion, method})
+      | Ok(ACK(agdaVersion, alsVersion)) =>
+        Ok({client, agdaVersion, alsVersion, method, awaitingEnd: false})
       }
     }
   }
@@ -315,8 +323,12 @@ module Module: Module = {
       switch decodeResponse(json) {
       | Ok(ResponseNonLast(responses)) => scheduler->Scheduler.runNonLast(handler, responses)
       | Ok(ResponseLast(priority, responses)) => scheduler->Scheduler.addLast(priority, responses)
-      | Ok(ResponseParseError(e)) => resolve(Error(Error.ResponseParseError(e)))
-      | Ok(ResponseEnd) => resolve(Ok())
+      | Ok(ResponseParseError(e)) =>
+        self.awaitingEnd = false
+        resolve(Error(Error.ResponseParseError(e)))
+      | Ok(ResponseEnd) =>
+        self.awaitingEnd = false
+        resolve(Ok())
       | Ok(ResponseIgnored(tag)) => Js.log2("[ALS] Ignored a response with an unknown tag:", tag)
       | Error(error) =>
         // drop only this response, and keep waiting for `ResponseEnd`
@@ -327,6 +339,7 @@ module Module: Module = {
     })
 
     // sends `Command` and waits for `ResponseEnd`
+    self.awaitingEnd = true
     let result = switch await sendRequestPrim(self.client, Command(request)) {
     | Error(error) => Error(error)
     | Ok(ACK(_)) => Error(Error.Initialize)
@@ -337,12 +350,25 @@ module Module: Module = {
       Js.log2("[ALS] Accepted a command reply with an unknown tag:", tag)
       await waitForResponseEnd
     }
+    // a request that failed gets no `ResponseEnd`
+    self.awaitingEnd = false
     // stop listening for requests from server once `ResponseEnd` arrived
     stopListeningForNotifications->VSCode.Disposable.dispose->ignore
     // start handling Last Responses, after all NonLast Responses have been handled
     let _ = await scheduler->Scheduler.runLast(handler)
     result
   }
+
+  // ALS answers an abort with nothing but the reply to its own request: the request it
+  // interrupts ends by its own `ResponseEnd`. Sent while no command runs, it would be a
+  // silent no-op.
+  let abort = (self, payload) =>
+    if self.awaitingEnd {
+      sendRequestPrim(self.client, Command(payload))->ignore
+      true
+    } else {
+      false
+    }
 
   let getIPCMethod = conn => conn.method
 }
