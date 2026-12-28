@@ -128,6 +128,12 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     commandHandled()
   }
   let header = View.Header.Plain(Command.toString(command))
+  // runs `f` on the goal at the cursor, or `onNoGoal` when the cursor is not in a goal
+  let withGoal = async (~onNoGoal=() => State__View.Panel.displayOutOfGoalError(state), f) =>
+    switch Goals.getGoalAtCursor(state.goals, state.editor) {
+    | None => await onNoGoal()
+    | Some(goal) => await f(goal)
+    }
   switch command {
   | Load =>
     await State__View.DebugBuffer.restore(state)
@@ -234,18 +240,8 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         await sendRefineOrGiveRequest(makeRequest(goal))
       }
     }
-  | Refine =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      await sendRefineOrGiveRequest(Refine(goal))
-    }
-  | RefinePatternLambda =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      await sendRefineOrGiveRequest(RefinePatternLambda(goal))
-    }
+  | Refine => await withGoal(goal => sendRefineOrGiveRequest(Refine(goal)))
+  | RefinePatternLambda => await withGoal(goal => sendRefineOrGiveRequest(RefinePatternLambda(goal)))
   | ElaborateAndGive(normalization) => {
       let placeholder = Some("expression to elaborate and give:")
       switch Goals.getGoalAtCursor(state.goals, state.editor) {
@@ -414,32 +410,21 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
       }
     }
   | Context(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(Context(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(Context(normalization, goal)))
   | GoalType(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(GoalType(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(GoalType(normalization, goal)))
   | GoalTypeAndContext(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(GoalTypeAndContext(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(GoalTypeAndContext(normalization, goal)))
   | GoalTypeContextAndInferredType(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
+    await withGoal(goal => {
       let expr = Goal.getContent(goal, state.document)
       if expr == "" {
         // fallback to `GoalTypeAndContext` when there's no payload
-        await sendAgdaRequest(GoalTypeAndContext(normalization, goal))
+        sendAgdaRequest(GoalTypeAndContext(normalization, goal))
       } else {
-        await sendAgdaRequest(GoalTypeContextAndInferredType(normalization, expr, goal))
+        sendAgdaRequest(GoalTypeContextAndInferredType(normalization, expr, goal))
       }
-    }
+    })
   | GoalTypeContextAndCheckedType(normalization) =>
     let placeholder = Some("expression to type:")
     switch Goals.getGoalAtCursor(state.goals, state.editor) {
