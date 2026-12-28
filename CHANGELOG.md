@@ -5,14 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
-## [Unreleased]
+## v0.12.5 - 2026-12-28
 
 ### Added
 - #481: Abort a running command with `C-c C-x C-a` on the Agda Language Server too, except on its WASM build
 - #488: Color and link the errors, warnings and running info from the Agda Language Server, once it sends Agda's annotations with them
 
 ### Fixed
+- #486: Bind `C-u C-c C-d` to Infer Type on macOS, where the key did nothing
 - #488: Keep the rest of a response from the Agda Language Server when one goal, warning or error in it cannot be read, instead of showing nothing
+- #488: Keep colors and links in place after a CRLF in a message from Agda 2.9
 
 ## v0.12.4 - 2026-12-22
 
