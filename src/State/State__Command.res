@@ -151,6 +151,25 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         f(expr, goal)
       }
     })
+  // runs `f` on the goal at the cursor, after filling it with what the user types when it's empty
+  let withFilledGoal = (~body=?, placeholder, f) =>
+    withGoal(goal =>
+      if Goal.getContent(goal, state.document) == "" {
+        promptFor(~body?, placeholder, async expr => {
+          if expr != "" {
+            // Inserting the prompted expression can change the goal's range.
+            await state.goals->Goals.modify(state.document, goal.index, _ => expr)
+            await state.goals->Goals.waitUntilNotBusy
+          }
+          switch Goals.getGoalByIndex(state.goals, goal.index) {
+          | None => await State__View.Panel.displayOutOfGoalError(state)
+          | Some(updatedGoal) => await f(updatedGoal)
+          }
+        })
+      } else {
+        f(goal)
+      }
+    )
   switch command {
   | Load =>
     await State__View.DebugBuffer.restore(state)
@@ -229,34 +248,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     )
   | Give | GiveForce =>
     let makeRequest = goal => command == GiveForce ? Request.GiveForce(goal) : Give(goal)
-    switch state.goals->Goals.getGoalAtCursor(state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      if Goal.getContent(goal, state.document) == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder: Some("expression to give:"),
-            value: None,
-          },
-          async expr => {
-            if expr != "" {
-              // Inserting the prompted expression can change the goal's range.
-              await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await state.goals->Goals.waitUntilNotBusy
-            }
-            switch Goals.getGoalByIndex(state.goals, goal.index) {
-            | None => await State__View.Panel.displayOutOfGoalError(state)
-            | Some(updatedGoal) => await sendRefineOrGiveRequest(makeRequest(updatedGoal))
-            }
-          },
-        )
-      } else {
-        await sendRefineOrGiveRequest(makeRequest(goal))
-      }
-    }
+    await withFilledGoal("expression to give:", goal => sendRefineOrGiveRequest(makeRequest(goal)))
   | Refine => await withGoal(goal => sendRefineOrGiveRequest(Refine(goal)))
   | RefinePatternLambda => await withGoal(goal => sendRefineOrGiveRequest(RefinePatternLambda(goal)))
   | ElaborateAndGive(normalization) =>
@@ -322,42 +314,16 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     | Some(goal) => await sendAgdaRequest(Auto(normalization, goal))
     }
   | Case =>
-    let placeholder = Some("variable(s) to case split:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      // remember that this goal is being case-split
-      // because the information of this goal will not be available when handling the `MakeCase` response
-      Goals.markAsCaseSplited(state.goals, goal)
-      if Goal.getContent(goal, state.document) == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: Some(
-              "Please specify which variable(s) you wish to split, multiple variables are delimited by whitespaces",
-            ),
-            placeholder,
-            value: None,
-          },
-          async expr => {
-            if expr != "" {
-              // Inserting the prompted expression can change the goal's range.
-              await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await state.goals->Goals.waitUntilNotBusy
-            }
-            switch Goals.getGoalByIndex(state.goals, goal.index) {
-            | None => await State__View.Panel.displayOutOfGoalError(state)
-            | Some(updatedGoal) =>
-              Goals.markAsCaseSplited(state.goals, updatedGoal)
-              await sendAgdaRequest(Case(updatedGoal))
-            }
-          },
-        )
-      } else {
-        await sendAgdaRequest(Case(goal))
-      }
-    }
+    await withFilledGoal(
+      ~body="Please specify which variable(s) you wish to split, multiple variables are delimited by whitespaces",
+      "variable(s) to case split:",
+      goal => {
+        // remember that this goal is being case-split
+        // because the information of this goal will not be available when handling the `MakeCase` response
+        Goals.markAsCaseSplited(state.goals, goal)
+        sendAgdaRequest(Case(goal))
+      },
+    )
 
   | HelperFunctionType(normalization) =>
     await withGoalContent("expression:", (expr, goal) =>
