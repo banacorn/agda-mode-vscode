@@ -15,7 +15,7 @@ let maskedColon = "﷑"
 
 // the UTF-16 ranges of the literals Agda annotates; Agda tags string and char literals `string`
 let fromAnnotations = (raw, annotations: array<Token.t<Token.agdaOffset>>) => {
-  let converter = Agda.OffsetConverter.make(raw)
+  let converter = Agda.OffsetConverter.makeForMessage(raw)
   annotations
   ->Array.filter(annotation => annotation.aspects->Array.includes(Highlighting__AgdaAspect.String))
   ->Array.map(annotation => (

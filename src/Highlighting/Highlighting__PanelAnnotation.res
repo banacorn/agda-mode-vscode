@@ -72,7 +72,7 @@ module Aligner = {
     let length = String.length(raw)
     let classes = Array.fromInitializer(~length, _ => [])
     let targets: array<option<Link.t>> = Array.fromInitializer(~length, _ => None)
-    let converter = Agda.OffsetConverter.make(raw)
+    let converter = Agda.OffsetConverter.makeForMessage(raw)
     annotations->Array.forEach(annotation => {
       let start = Agda.OffsetConverter.convert(converter, annotation.start)
       let end = Agda.OffsetConverter.convert(converter, annotation.end)
@@ -399,6 +399,19 @@ let apply = (
   } else {
     let aligner = Aligner.make(raw, annotations)
     items->Array.map(item => aligner->Aligner.item(item))
+  }
+
+// a text without the label its item will have. `apply` expects a labeled item's
+// label to be missing from its text, and would skip a leading "Warning:" in `raw`
+let applyToRichText = (
+  body: RichText.t,
+  raw: string,
+  annotations: array<Token.t<Token.agdaOffset>>,
+): RichText.t =>
+  if annotations == [] {
+    body
+  } else {
+    Aligner.make(raw, annotations)->Aligner.richText(body)
   }
 
 // the items for Agda's text `raw` shown as is, such as running info in the

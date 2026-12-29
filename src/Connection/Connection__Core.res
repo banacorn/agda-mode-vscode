@@ -72,8 +72,8 @@ module type Module = {
     JSON.t => unit,
   ) => promise<result<unit, Error.t>>
 
-  // Abort: `Sent` when `Cmd_abort` was written to a busy Agda, `Idle` when no request
-  // awaits Agda's prompt, `Unsupported` on the Agda Language Server
+  // Abort: `Sent` when `Cmd_abort` was sent to a busy Agda or ALS, `Idle` when no request
+  // is running, `Unsupported` on the WASM build of ALS
   type abortOutcome = Sent | Idle | Unsupported
   // the string is the path of the file the abort is sent for
   let abort: (t, string) => abortOutcome
@@ -982,7 +982,10 @@ module Module: Module = {
     switch connection {
     | Agda(conn, _path, _version) =>
       Agda.abort(conn, Request.encodeAbort(filepath)) ? Sent : Idle
-    | ALS(_) | ALSWASM(_) => Unsupported
+    | ALS(conn, _path, _versionInfo) =>
+      ALS.abort(conn, Request.encodeAbort(filepath)) ? Sent : Idle
+    // it is not known whether an abort can interrupt a running command there
+    | ALSWASM(_) => Unsupported
     }
 }
 

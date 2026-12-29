@@ -48,35 +48,63 @@ module CommandRes = {
 }
 
 module ALSResponse = {
+  // called with the error and the JSON of an item that fails to decode
+  type onBadItem = (string, JSON.t) => unit
+
+  // decodes a list one item at a time, with `placeholder` for an item that fails
+  let items = (decoder, placeholder, onBadItem: onBadItem) => {
+    open JsonCombinators.Json.Decode
+    array(
+      custom(json =>
+        switch json->decode(decoder) {
+        | Ok(item) => item
+        | Error(msg) =>
+          onBadItem(msg, json)
+          placeholder
+        }
+      ),
+    )
+  }
+
+  let placeholder = "This item could not be read from the Agda Language Server."
+  let goals = items(Item.decode, Item.plainText(placeholder), ...)
+  let messages = items(Message.decode, {Message.text: placeholder, annotations: []}, ...)
+
   module DisplayInfo = {
     type t =
       | Generic(string, array<Item.t>)
-      | CompilationOk(array<string>, array<string>)
-      | AllGoalsWarnings(string, array<Item.t>, array<Item.t>, array<string>, array<string>)
+      | CompilationOk(array<Message.t>, array<Message.t>)
+      | AllGoalsWarnings(
+          string,
+          array<Item.t>,
+          array<Item.t>,
+          array<Message.t>,
+          array<Message.t>,
+        )
       | CurrentGoal(Item.t)
       | InferredType(Item.t)
       | Auto(string)
-      | Error'(string)
+      | Error'(Message.t)
       | Time(string)
       | NormalForm(string)
       | Unknown(string) // a tag this version does not know, skipped
 
-    let decode = {
+    let decode = (onBadItem: onBadItem) => {
       open JsonCombinators.Json.Decode
       Util.Decode.sum(x =>
         switch x {
         | "DisplayInfoGeneric" =>
           Payload(
-            pair(string, array(Item.decode))->map(((header, items)) => Generic(header, items)),
+            pair(string, goals(onBadItem))->map(((header, items)) => Generic(header, items)),
           )
         | "DisplayInfoAllGoalsWarnings" =>
           Payload(
             Util.Decode.tuple5(
               string,
-              array(Item.decode),
-              array(Item.decode),
-              array(string),
-              array(string),
+              goals(onBadItem),
+              goals(onBadItem),
+              messages(onBadItem),
+              messages(onBadItem),
             )->map(((header, goals, metas, warnings, errors)) => AllGoalsWarnings(
               header,
               goals,
@@ -89,13 +117,13 @@ module ALSResponse = {
         | "DisplayInfoInferredType" => Payload(Item.decode->map(body => InferredType(body)))
         | "DisplayInfoCompilationOk" =>
           Payload(
-            pair(array(string), array(string))->map(((warnings, errors)) => CompilationOk(
+            pair(messages(onBadItem), messages(onBadItem))->map(((warnings, errors)) => CompilationOk(
               warnings,
               errors,
             )),
           )
         | "DisplayInfoAuto" => Payload(string->map(body => Auto(body)))
-        | "DisplayInfoError" => Payload(string->map(body => Error'(body)))
+        | "DisplayInfoError" => Payload(Message.decode->map(message => Error'(message)))
         | "DisplayInfoTime" => Payload(string->map(body => Time(body)))
         | "DisplayInfoNormalForm" => Payload(string->map(body => NormalForm(body)))
         | tag => TagOnly(Unknown(tag))
@@ -120,7 +148,7 @@ module ALSResponse = {
     | ResponseIgnored(tag) => "[Ignored] " ++ tag
     }
 
-  let decode = {
+  let decode = (onBadItem: onBadItem) => {
     open JsonCombinators.Json.Decode
     Util.Decode.sum(x =>
       switch x {
@@ -145,7 +173,7 @@ module ALSResponse = {
         )
       | "ResponseDisplayInfo" =>
         Payload(
-          DisplayInfo.decode->map(info =>
+          DisplayInfo.decode(onBadItem)->map(info =>
             switch info {
             | Generic(header, body) => ResponseNonLast(DisplayInfo(Generic(header, body), []))
             | AllGoalsWarnings(header, goals, metas, warnings, errors) =>
@@ -157,7 +185,8 @@ module ALSResponse = {
             | CompilationOk(warnings, errors) =>
               ResponseNonLast(Response.DisplayInfo(CompilationOkALS(warnings, errors), []))
             | Auto(body) => ResponseNonLast(Response.DisplayInfo(Auto(body), []))
-            | Error'(body) => ResponseNonLast(Response.DisplayInfo(Error(body), []))
+            | Error'({text, annotations}) =>
+              ResponseNonLast(Response.DisplayInfo(Error(text), annotations))
             | Time(body) => ResponseNonLast(Response.DisplayInfo(Time(body), []))
             | NormalForm(body) => ResponseNonLast(Response.DisplayInfo(NormalForm(body), []))
             | Unknown(tag) => ResponseIgnored(tag)
@@ -178,8 +207,8 @@ module ALSResponse = {
         )
       | "ResponseRunningInfo" =>
         Payload(
-          pair(int, string)->map(((verbosity, info)) => ResponseNonLast(
-            Response.RunningInfo(verbosity, info, []),
+          pair(int, Message.decode)->map(((verbosity, {text, annotations})) => ResponseNonLast(
+            Response.RunningInfo(verbosity, text, annotations),
           )),
         )
       | "ResponseClearHighlightingTokenBased" =>
@@ -232,6 +261,8 @@ module type Module = {
     agdaVersion: version,
     alsVersion: option<version>,
     method: Connection__Transport.t,
+    // a command has been sent and its `ResponseEnd` has not come back yet
+    mutable awaitingEnd: bool,
   }
   // lifecycle
   let make: (
@@ -247,6 +278,9 @@ module type Module = {
     Response.t => promise<unit>,
     JSON.t => unit,
   ) => promise<result<unit, Error.t>>
+  // sends `payload` (an encoded `Cmd_abort`) to ALS, only while a request awaits its
+  // `ResponseEnd`; returns whether it was sent
+  let abort: (t, string) => bool
   // properties
   let getIPCMethod: t => Connection__Transport.t
 }
@@ -257,6 +291,8 @@ module Module: Module = {
     agdaVersion: version,
     alsVersion: option<version>,
     method: Connection__Transport.t,
+    // a command has been sent and its `ResponseEnd` has not come back yet
+    mutable awaitingEnd: bool,
   }
 
   // catches exceptions occurred when decoding JSON values
@@ -266,8 +302,8 @@ module Module: Module = {
     | Error(msg) => Error(CannotDecodeCommandRes(msg, json))
     }
 
-  let decodeResponse = (json: JSON.t): result<ALSResponse.t, Error.t> =>
-    switch JsonCombinators.Json.decode(json, ALSResponse.decode) {
+  let decodeResponse = (json: JSON.t, onBadItem): result<ALSResponse.t, Error.t> =>
+    switch JsonCombinators.Json.decode(json, ALSResponse.decode(onBadItem)) {
     | Ok(reaction) => Ok(reaction)
     | Error(msg) => Error(CannotDecodeResponse(msg, json))
     }
@@ -290,7 +326,8 @@ module Module: Module = {
       switch await sendRequestPrim(client, SYN) {
       | Error(error) => Error(error)
       | Ok(Result(_)) | Ok(Unknown(_)) => Error(Error.Initialize)
-      | Ok(ACK(agdaVersion, alsVersion)) => Ok({client, agdaVersion, alsVersion, method})
+      | Ok(ACK(agdaVersion, alsVersion)) =>
+        Ok({client, agdaVersion, alsVersion, method, awaitingEnd: false})
       }
     }
   }
@@ -310,13 +347,26 @@ module Module: Module = {
     // waits for `ResponseEnd`
     let (waitForResponseEnd, resolve, _) = Util.Promise_.pending()
 
+    // drop only this item, and keep the rest of its response
+    let onBadItem = (msg, json) => {
+      Js.log2(
+        "[ALS] Dropped an item that failed to decode:",
+        Error.toString(CannotDecodeResponse(msg, json)),
+      )
+      onDrop(json)
+    }
+
     // listens for responses from Agda
     let stopListeningForNotifications = self.client->LSP.onRequest(async json => {
-      switch decodeResponse(json) {
+      switch decodeResponse(json, onBadItem) {
       | Ok(ResponseNonLast(responses)) => scheduler->Scheduler.runNonLast(handler, responses)
       | Ok(ResponseLast(priority, responses)) => scheduler->Scheduler.addLast(priority, responses)
-      | Ok(ResponseParseError(e)) => resolve(Error(Error.ResponseParseError(e)))
-      | Ok(ResponseEnd) => resolve(Ok())
+      | Ok(ResponseParseError(e)) =>
+        self.awaitingEnd = false
+        resolve(Error(Error.ResponseParseError(e)))
+      | Ok(ResponseEnd) =>
+        self.awaitingEnd = false
+        resolve(Ok())
       | Ok(ResponseIgnored(tag)) => Js.log2("[ALS] Ignored a response with an unknown tag:", tag)
       | Error(error) =>
         // drop only this response, and keep waiting for `ResponseEnd`
@@ -327,6 +377,7 @@ module Module: Module = {
     })
 
     // sends `Command` and waits for `ResponseEnd`
+    self.awaitingEnd = true
     let result = switch await sendRequestPrim(self.client, Command(request)) {
     | Error(error) => Error(error)
     | Ok(ACK(_)) => Error(Error.Initialize)
@@ -337,12 +388,25 @@ module Module: Module = {
       Js.log2("[ALS] Accepted a command reply with an unknown tag:", tag)
       await waitForResponseEnd
     }
+    // a request that failed gets no `ResponseEnd`
+    self.awaitingEnd = false
     // stop listening for requests from server once `ResponseEnd` arrived
     stopListeningForNotifications->VSCode.Disposable.dispose->ignore
     // start handling Last Responses, after all NonLast Responses have been handled
     let _ = await scheduler->Scheduler.runLast(handler)
     result
   }
+
+  // ALS answers an abort with nothing but the reply to its own request: the request it
+  // interrupts ends by its own `ResponseEnd`. Sent while no command runs, it would be a
+  // silent no-op.
+  let abort = (self, payload) =>
+    if self.awaitingEnd {
+      sendRequestPrim(self.client, Command(payload))->ignore
+      true
+    } else {
+      false
+    }
 
   let getIPCMethod = conn => conn.method
 }

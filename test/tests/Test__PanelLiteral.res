@@ -30,13 +30,16 @@ let parseError = raw => Emacs__Parser2.parseError(raw)->Emacs__Parser2.render
 let goalRaw = `Goal: "?0" ≡ "?0"`
 
 // what Agda 2.9.0 sends for the error in `f : "a" ≡ "A.agda:1.1"; f = refl`, with the path shortened
-let errorRaw = `/a/LocationString.agda:6.5-9: error: [UnequalTerms]
-The terms
-  "a"
-and
-  "A.agda:1.1"
-are not equal at type String
-when checking that the expression refl has type "a" ≡ "A.agda:1.1"`
+// (joined with "\n", because a multi-line literal has CRLFs in a Windows checkout)
+let errorRaw = [
+  `/a/LocationString.agda:6.5-9: error: [UnequalTerms]`,
+  `The terms`,
+  `  "a"`,
+  `and`,
+  `  "A.agda:1.1"`,
+  `are not equal at type String`,
+  `when checking that the expression refl has type "a" ≡ "A.agda:1.1"`,
+]->Array.join("\n")
 
 // the link to the genuine location at the start of `errorRaw`
 let errorLink = RichText.Inline.Link(
@@ -101,6 +104,24 @@ describe("Highlighting__PanelLiteral.parse with annotations", () => {
             text(" ≡ ", []),
             text(`"A.agda:1.1"`, string),
           ]),
+          None,
+          None,
+        ),
+      ],
+    )
+  })
+
+  it("should count a CRLF before a string literal as two characters", () => {
+    let annotations = [annotation(7, 14, String)]
+    Assert.deepStrictEqual(
+      parseAndTag(
+        "x\r\n\r\n\r\n\"a:1.1\"",
+        annotations,
+        Emacs__Parser2.parseAndRenderTextWithLocation,
+      ),
+      [
+        Item.Unlabeled(
+          RichText.RichText([text("x\r\n\r\n\r\n", []), text(`"a:1.1"`, string)]),
           None,
           None,
         ),

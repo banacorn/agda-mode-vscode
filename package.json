@@ -4,7 +4,7 @@
 	"description": "agda-mode on vscode",
 	"icon": "asset/logo.png",
 	"publisher": "banacorn",
-	"version": "0.12.4",
+	"version": "0.12.5",
 	"engines": {
 		"vscode": "^1.94.0"
 	},
@@ -1356,7 +1356,7 @@
 			{
 				"command": "agda-mode.infer-type[Instantiated]",
 				"key": "ctrl+u ctrl+c ctrl+d",
-				"mac": "ctrl+u ctrl+u ctrl+c ctrl+d",
+				"mac": "ctrl+u ctrl+c ctrl+d",
 				"when": "editorLangId =~ /.*(l?agda(-(markdown|typst|latex|tex|rst|org|forester))?).*/ && !terminalFocus"
 			},
 			{

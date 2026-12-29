@@ -222,7 +222,7 @@ describe("when decoding a ResponseStatus from the Agda Language Server", () => {
         let json = JSON.parseExn(`{"tag": "ResponseStatus", "contents": ${contents}}`)
         let actual = JsonCombinators.Json.Decode.decode(
           json,
-          Connection__Endpoint__ALS.ALSResponse.decode,
+          Connection__Endpoint__ALS.ALSResponse.decode((_, _) => ()),
         )
         Assert.deepStrictEqual(
           actual,
@@ -250,7 +250,7 @@ describe("when decoding a highlighting response from the Agda Language Server", 
         let json = JSON.parseExn(`{"tag": "${tag}", "contents": ${contents}}`)
         let actual = JsonCombinators.Json.Decode.decode(
           json,
-          Connection__Endpoint__ALS.ALSResponse.decode,
+          Connection__Endpoint__ALS.ALSResponse.decode((_, _) => ()),
         )
         Assert.deepStrictEqual(
           actual,

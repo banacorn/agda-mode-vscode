@@ -286,7 +286,7 @@ type t =
   | CommandHandled(Command.t)
   | RequestSent(Request.t)
   | ResponseHandled(Response.t)
-  | ResponseDropped(string) // a response that failed to decode, as JSON
+  | ResponseDropped(string) // a response, or one item of it, that failed to decode, as JSON
   | Registry(Registry.t)
   | TokensReset(string) // reason
   | SwitchVersionUI(SwitchVersion.t) // SwitchVersion UI event
