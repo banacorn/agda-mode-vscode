@@ -143,11 +143,13 @@ let makeWithStdlibDownloader = async (extension, raw: Uint8Array.t, downloadStdl
   | StdlibFallback => "/opt/agda/agda-stdlib-2.3/standard-library.agda-lib\n"
   }
 
-  let maybeDefaultsContent = switch (getDefaultLibraryNames, librarySetup) {
-  | (Some(fn), _)              => fn()->Nullable.mapOr(Some([]), x => Some(x))
-  // FIXME: have no installed library but not having defaults set, is this expected?
-  | (None,     Managed(_))     => None
-  | (None,     StdlibFallback) => None
+  let maybeDefaultsContent = switch (librarySetup, getDefaultLibraryNames) {
+  // if using the stdlib fallback, set the only default library to stdlib
+  | (StdlibFallback, _)    => None
+  // if the API is not available, fallback to empty
+  | (Managed(_), None)     => Some([])
+  // otherwise respect the settings, even if the value is null
+  | (Managed(_), Some(fn)) => fn()->Nullable.mapOr(Some([]), x => Some(x))
   }
   let defaultsContent = maybeDefaultsContent
     ->Option.mapOr("standard-library\n", ps => ps->Array.map(p => p ++ "\n")->Array.join(""))
