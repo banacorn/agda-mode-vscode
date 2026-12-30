@@ -128,6 +128,48 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     commandHandled()
   }
   let header = View.Header.Plain(Command.toString(command))
+  // runs `f` on the goal at the cursor, or `onNoGoal` when the cursor is not in a goal
+  let withGoal = async (~onNoGoal=() => State__View.Panel.displayOutOfGoalError(state), f) =>
+    switch Goals.getGoalAtCursor(state.goals, state.editor) {
+    | None => await onNoGoal()
+    | Some(goal) => await f(goal)
+    }
+  let promptFor = (~body=?, placeholder, f) =>
+    State__View.Panel.prompt(
+      state,
+      header,
+      {body, placeholder: Some(placeholder), value: None},
+      f,
+    )
+  // runs `f` on the content of the goal at the cursor, or on what the user types when it's empty
+  let withGoalContent = (~onNoGoal=?, placeholder, f) =>
+    withGoal(~onNoGoal?, goal => {
+      let expr = Goal.getContent(goal, state.document)
+      if expr == "" {
+        promptFor(placeholder, expr => f(expr, goal))
+      } else {
+        f(expr, goal)
+      }
+    })
+  // runs `f` on the goal at the cursor, after filling it with what the user types when it's empty
+  let withFilledGoal = (~body=?, placeholder, f) =>
+    withGoal(goal =>
+      if Goal.getContent(goal, state.document) == "" {
+        promptFor(~body?, placeholder, async expr => {
+          if expr != "" {
+            // Inserting the prompted expression can change the goal's range.
+            await state.goals->Goals.modify(state.document, goal.index, _ => expr)
+            await state.goals->Goals.waitUntilNotBusy
+          }
+          switch Goals.getGoalByIndex(state.goals, goal.index) {
+          | None => await State__View.Panel.displayOutOfGoalError(state)
+          | Some(updatedGoal) => await f(updatedGoal)
+          }
+        })
+      } else {
+        f(goal)
+      }
+    )
   switch command {
   | Load =>
     await State__View.DebugBuffer.restore(state)
@@ -206,74 +248,23 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     )
   | Give | GiveForce =>
     let makeRequest = goal => command == GiveForce ? Request.GiveForce(goal) : Give(goal)
-    switch state.goals->Goals.getGoalAtCursor(state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      if Goal.getContent(goal, state.document) == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder: Some("expression to give:"),
-            value: None,
-          },
-          async expr => {
-            if expr != "" {
-              // Inserting the prompted expression can change the goal's range.
-              await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await state.goals->Goals.waitUntilNotBusy
-            }
-            switch Goals.getGoalByIndex(state.goals, goal.index) {
-            | None => await State__View.Panel.displayOutOfGoalError(state)
-            | Some(updatedGoal) => await sendRefineOrGiveRequest(makeRequest(updatedGoal))
-            }
-          },
-        )
-      } else {
-        await sendRefineOrGiveRequest(makeRequest(goal))
-      }
-    }
-  | Refine =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      await sendRefineOrGiveRequest(Refine(goal))
-    }
-  | RefinePatternLambda =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      await sendRefineOrGiveRequest(RefinePatternLambda(goal))
-    }
-  | ElaborateAndGive(normalization) => {
-      let placeholder = Some("expression to elaborate and give:")
-      switch Goals.getGoalAtCursor(state.goals, state.editor) {
-      | None => await State__View.Panel.displayOutOfGoalError(state)
-      | Some(goal) =>
-        let expr = Goal.getContent(goal, state.document)
-        if expr == "" {
-          await State__View.Panel.prompt(
-            state,
-            header,
-            {
-              body: None,
-              placeholder,
-              value: None,
-            },
-            async expr =>
-              if expr == "" {
-                await sendAgdaRequest(ElaborateAndGive(normalization, expr, goal))
-              } else {
-                await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-                await sendAgdaRequest(ElaborateAndGive(normalization, expr, goal))
-              },
-          )
-        } else {
+    await withFilledGoal("expression to give:", goal => sendRefineOrGiveRequest(makeRequest(goal)))
+  | Refine => await withGoal(goal => sendRefineOrGiveRequest(Refine(goal)))
+  | RefinePatternLambda => await withGoal(goal => sendRefineOrGiveRequest(RefinePatternLambda(goal)))
+  | ElaborateAndGive(normalization) =>
+    await withGoal(goal => {
+      let expr = Goal.getContent(goal, state.document)
+      if expr == "" {
+        promptFor("expression to elaborate and give:", async expr => {
+          if expr != "" {
+            await state.goals->Goals.modify(state.document, goal.index, _ => expr)
+          }
           await sendAgdaRequest(ElaborateAndGive(normalization, expr, goal))
-        }
+        })
+      } else {
+        sendAgdaRequest(ElaborateAndGive(normalization, expr, goal))
       }
-    }
+    })
   | Auto(normalization) =>
     switch Goals.getGoalAtCursor(state.goals, state.editor) {
     | None =>
@@ -323,237 +314,73 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     | Some(goal) => await sendAgdaRequest(Auto(normalization, goal))
     }
   | Case =>
-    let placeholder = Some("variable(s) to case split:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      // remember that this goal is being case-split
-      // because the information of this goal will not be available when handling the `MakeCase` response
-      Goals.markAsCaseSplited(state.goals, goal)
-      if Goal.getContent(goal, state.document) == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: Some(
-              "Please specify which variable(s) you wish to split, multiple variables are delimited by whitespaces",
-            ),
-            placeholder,
-            value: None,
-          },
-          async expr => {
-            if expr != "" {
-              // Inserting the prompted expression can change the goal's range.
-              await state.goals->Goals.modify(state.document, goal.index, _ => expr)
-              await state.goals->Goals.waitUntilNotBusy
-            }
-            switch Goals.getGoalByIndex(state.goals, goal.index) {
-            | None => await State__View.Panel.displayOutOfGoalError(state)
-            | Some(updatedGoal) =>
-              Goals.markAsCaseSplited(state.goals, updatedGoal)
-              await sendAgdaRequest(Case(updatedGoal))
-            }
-          },
-        )
-      } else {
-        await sendAgdaRequest(Case(goal))
-      }
-    }
+    await withFilledGoal(
+      ~body="Please specify which variable(s) you wish to split, multiple variables are delimited by whitespaces",
+      "variable(s) to case split:",
+      goal => {
+        // remember that this goal is being case-split
+        // because the information of this goal will not be available when handling the `MakeCase` response
+        Goals.markAsCaseSplited(state.goals, goal)
+        sendAgdaRequest(Case(goal))
+      },
+    )
 
-  | HelperFunctionType(normalization) => {
-      let placeholder = Some("expression:")
-      switch Goals.getGoalAtCursor(state.goals, state.editor) {
-      | None => await State__View.Panel.displayOutOfGoalError(state)
-      | Some(goal) =>
-        let expr = Goal.getContent(goal, state.document)
-        if expr == "" {
-          await State__View.Panel.prompt(
-            state,
-            header,
-            {
-              body: None,
-              placeholder,
-              value: None,
-            },
-            expr => sendAgdaRequest(HelperFunctionType(normalization, expr, goal)),
-          )
-        } else {
-          await sendAgdaRequest(HelperFunctionType(normalization, expr, goal))
-        }
-      }
-    }
+  | HelperFunctionType(normalization) =>
+    await withGoalContent("expression:", (expr, goal) =>
+      sendAgdaRequest(HelperFunctionType(normalization, expr, goal))
+    )
   | InferType(normalization) =>
-    let placeholder = Some("expression to infer:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None =>
-      await State__View.Panel.prompt(
-        state,
-        header,
-        {
-          body: None,
-          placeholder,
-          value: None,
-        },
-        expr => sendAgdaRequest(InferTypeGlobal(normalization, expr)),
-      )
-    | Some(goal) =>
-      let expr = Goal.getContent(goal, state.document)
-      if expr == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder,
-            value: None,
-          },
-          expr => sendAgdaRequest(InferType(normalization, expr, goal)),
-        )
-      } else {
-        await sendAgdaRequest(InferType(normalization, expr, goal))
-      }
-    }
+    let placeholder = "expression to infer:"
+    await withGoalContent(
+      ~onNoGoal=() =>
+        promptFor(placeholder, expr => sendAgdaRequest(InferTypeGlobal(normalization, expr))),
+      placeholder,
+      (expr, goal) => sendAgdaRequest(InferType(normalization, expr, goal)),
+    )
   | Context(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(Context(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(Context(normalization, goal)))
   | GoalType(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(GoalType(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(GoalType(normalization, goal)))
   | GoalTypeAndContext(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) => await sendAgdaRequest(GoalTypeAndContext(normalization, goal))
-    }
+    await withGoal(goal => sendAgdaRequest(GoalTypeAndContext(normalization, goal)))
   | GoalTypeContextAndInferredType(normalization) =>
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
+    await withGoal(goal => {
       let expr = Goal.getContent(goal, state.document)
       if expr == "" {
         // fallback to `GoalTypeAndContext` when there's no payload
-        await sendAgdaRequest(GoalTypeAndContext(normalization, goal))
+        sendAgdaRequest(GoalTypeAndContext(normalization, goal))
       } else {
-        await sendAgdaRequest(GoalTypeContextAndInferredType(normalization, expr, goal))
+        sendAgdaRequest(GoalTypeContextAndInferredType(normalization, expr, goal))
       }
-    }
+    })
   | GoalTypeContextAndCheckedType(normalization) =>
-    let placeholder = Some("expression to type:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None => await State__View.Panel.displayOutOfGoalError(state)
-    | Some(goal) =>
-      let expr = Goal.getContent(goal, state.document)
-      if expr == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder,
-            value: None,
-          },
-          expr => sendAgdaRequest(GoalTypeContextAndCheckedType(normalization, expr, goal)),
-        )
-      } else {
-        await sendAgdaRequest(GoalTypeContextAndCheckedType(normalization, expr, goal))
-      }
-    }
+    await withGoalContent("expression to type:", (expr, goal) =>
+      sendAgdaRequest(GoalTypeContextAndCheckedType(normalization, expr, goal))
+    )
   | ModuleContents(normalization) =>
-    let placeholder = Some("module name:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None =>
-      await State__View.Panel.prompt(
-        state,
-        header,
-        {
-          body: None,
-          placeholder,
-          value: None,
-        },
-        expr => sendAgdaRequest(ModuleContentsGlobal(normalization, expr)),
-      )
-    | Some(goal) =>
-      let expr = Goal.getContent(goal, state.document)
-      if expr == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder,
-            value: None,
-          },
-          expr => sendAgdaRequest(ModuleContents(normalization, expr, goal)),
-        )
-      } else {
-        await sendAgdaRequest(ModuleContents(normalization, expr, goal))
-      }
-    }
+    let placeholder = "module name:"
+    await withGoalContent(
+      ~onNoGoal=() =>
+        promptFor(placeholder, expr => sendAgdaRequest(ModuleContentsGlobal(normalization, expr))),
+      placeholder,
+      (expr, goal) => sendAgdaRequest(ModuleContents(normalization, expr, goal)),
+    )
   | ComputeNormalForm(computeMode) =>
-    let placeholder = Some("expression to normalize:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None =>
-      await State__View.Panel.prompt(
-        state,
-        header,
-        {
-          body: None,
-          placeholder,
-          value: None,
-        },
-        expr => sendAgdaRequest(ComputeNormalFormGlobal(computeMode, expr)),
-      )
-    | Some(goal) =>
-      let expr = Goal.getContent(goal, state.document)
-      if expr == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder,
-            value: None,
-          },
-          expr => sendAgdaRequest(ComputeNormalForm(computeMode, expr, goal)),
-        )
-      } else {
-        await sendAgdaRequest(ComputeNormalForm(computeMode, expr, goal))
-      }
-    }
+    let placeholder = "expression to normalize:"
+    await withGoalContent(
+      ~onNoGoal=() =>
+        promptFor(placeholder, expr => sendAgdaRequest(ComputeNormalFormGlobal(computeMode, expr))),
+      placeholder,
+      (expr, goal) => sendAgdaRequest(ComputeNormalForm(computeMode, expr, goal)),
+    )
   | WhyInScope =>
-    let placeholder = Some("name:")
-    switch Goals.getGoalAtCursor(state.goals, state.editor) {
-    | None =>
-      await State__View.Panel.prompt(
-        state,
-        header,
-        {
-          body: None,
-          placeholder,
-          value: None,
-        },
-        expr => sendAgdaRequest(WhyInScopeGlobal(expr)),
-      )
-    | Some(goal) =>
-      let expr = Goal.getContent(goal, state.document)
-      if expr == "" {
-        await State__View.Panel.prompt(
-          state,
-          header,
-          {
-            body: None,
-            placeholder,
-            value: None,
-          },
-          expr => sendAgdaRequest(WhyInScope(expr, goal)),
-        )
-      } else {
-        await sendAgdaRequest(WhyInScope(expr, goal))
-      }
-    }
+    let placeholder = "name:"
+    await withGoalContent(
+      ~onNoGoal=() =>
+        promptFor(placeholder, expr => sendAgdaRequest(WhyInScopeGlobal(expr))),
+      placeholder,
+      (expr, goal) => sendAgdaRequest(WhyInScope(expr, goal)),
+    )
   | SwitchAgdaVersion => await Connection.activateSwitchVersion(state, state.platformDeps)
   | EventFromView(event) =>
     switch event {
