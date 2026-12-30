@@ -182,9 +182,9 @@ module ServerOptions = {
     array<string>,
     option<executableOptions>,
   ) => t = %raw("function (command, args, options) {
-      return { 
-        command: command, 
-        args: args, 
+      return {
+        command: command,
+        args: args,
         options: options
        }
     }")
