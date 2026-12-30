@@ -500,7 +500,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
     if Array.length(sequences) == 0 {
       await State__View.Panel.display(
         state,
-        View.Header.Warning("No Input Sequences Found for \"" ++ selectedText ++ "\""),
+        View.Header.Warning("No Input Sequences Found for \"" ++ input ++ "\""),
         [],
       )
     } else {
@@ -509,7 +509,7 @@ let rec dispatchCommand = async (state: State.t, command): unit => {
         View.Header.Success(
           string_of_int(Array.length(sequences)) ++
           " Input Sequences Found for \"" ++
-          selectedText ++ "\"",
+          input ++ "\"",
         ),
         sequences->Array.map(sequence => Item.plainText(sequence)),
       )
